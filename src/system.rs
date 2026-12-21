@@ -1,0 +1,626 @@
+//! Intégration Windows : installe / retire l'APO Mixeur sur un périphérique.
+//!
+//! Ce que l'installation change (et que la désinstallation remet exactement) :
+//!  1. copie `mixeur_apo.dll` dans `C:\Program Files\Mixeur\` (audiodg.exe ne peut
+//!     pas lire une DLL rangée dans ton profil) ;
+//!  2. déclare la DLL à COM et au moteur audio (HKLM\SOFTWARE\Classes) ;
+//!  3. branche notre APO comme effet "endpoint" du périphérique. Windows ne charge
+//!     pas un APO hors driver depuis les listes CompositeFX : on met ces listes de
+//!     côté (effets Realtek / Nahimic en pause sur ce périphérique) et on utilise la
+//!     clé simple. Toutes les valeurs d'origine sont sauvegardées dans
+//!     HKLM\SOFTWARE\Mixeur\Backup ;
+//!  4. redémarre le service audio de Windows pour qu'il recharge la chaîne.
+//!
+//! Les étapes 1 à 4 demandent les droits admin : l'interface relance
+//! `mixeur.exe --apo-install …` via une fenêtre UAC que l'utilisateur valide.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, anyhow, bail};
+use winreg::RegKey;
+use winreg::enums::*;
+
+/// Doit correspondre à `CLSID_MIXEUR_APO` dans apo/src/lib.rs.
+pub const APO_CLSID: &str = "{DB766085-8B93-42AF-BFEC-6DC2A0F6C520}";
+const IID_IAUDIOPROCESSINGOBJECT: &str = "{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}";
+
+const MMDEVICES: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio";
+const PKEY_DEVICE_FRIENDLY_NAME: &str = "{a45c254e-df1c-4efd-8020-67d146a850e0},2";
+/// PKEY_CompositeFX_EndpointEffectClsid : effets appliqués à tout le son du périphérique.
+const FX_COMPOSITE_EFX: &str = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},15";
+/// PKEY_FX_EndpointEffectClsid : forme "simple" (un seul effet). C'est là qu'on se branche.
+const FX_LEGACY_EFX: &str = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},7";
+/// Toutes les listes CompositeFX : SFX, MFX, EFX, détection de mot-clé, offload.
+const FX_COMPOSITE_ALL: [&str; 8] = [
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},13",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},14",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},15",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},16",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},17",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},18",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},19",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},20",
+];
+/// Les clés simples : LFX/GFX (1, 2), SFX (5), MFX (6), EFX (7), mot-clé / offload (8 à 12).
+const FX_LEGACY_ALL: [&str; 10] = [
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},1",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},2",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},6",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},7",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},8",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},9",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},10",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},11",
+    "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},12",
+];
+/// PKEY_EFX_ProcessingModes_Supported_For_Streaming : modes dans lesquels l'effet endpoint s'applique.
+const FX_EFX_MODES: &str = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},7";
+/// AUDIO_SIGNALPROCESSINGMODE_DEFAULT.
+const MODE_DEFAULT: &str = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
+const BACKUP_KEY: &str = r"SOFTWARE\Mixeur\Backup";
+const ABSENT_MARKER: &str = "absent";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flow {
+    Render,
+    Capture,
+}
+
+impl Flow {
+    fn key(self) -> &'static str {
+        match self {
+            Flow::Render => "Render",
+            Flow::Capture => "Capture",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Flow> {
+        match s {
+            "Render" => Some(Flow::Render),
+            "Capture" => Some(Flow::Capture),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Endpoint {
+    pub guid: String,
+    pub flow: Flow,
+    pub name: String,
+    pub installed: bool,
+}
+
+fn hklm() -> RegKey {
+    RegKey::predef(HKEY_LOCAL_MACHINE)
+}
+
+fn contains_clsid(list: &[String]) -> bool {
+    list.iter().any(|s| s.eq_ignore_ascii_case(APO_CLSID))
+}
+
+/// Les périphériques actifs et si l'APO est branché dessus (lecture seule, sans admin).
+pub fn list_endpoints() -> Vec<Endpoint> {
+    let mut out = Vec::new();
+    for flow in [Flow::Render, Flow::Capture] {
+        let Ok(root) =
+            hklm().open_subkey_with_flags(format!(r"{MMDEVICES}\{}", flow.key()), KEY_READ)
+        else {
+            continue;
+        };
+        for guid in root.enum_keys().flatten() {
+            let Ok(dev) = root.open_subkey_with_flags(&guid, KEY_READ) else {
+                continue;
+            };
+            if dev.get_value::<u32, _>("DeviceState").unwrap_or(0) != 1 {
+                continue; // débranché ou désactivé
+            }
+            let name = dev
+                .open_subkey_with_flags("Properties", KEY_READ)
+                .and_then(|p| p.get_value::<String, _>(PKEY_DEVICE_FRIENDLY_NAME))
+                .unwrap_or_else(|_| guid.clone());
+            let installed = dev
+                .open_subkey_with_flags("FxProperties", KEY_READ)
+                .is_ok_and(|fx| {
+                    fx.get_value::<String, _>(FX_LEGACY_EFX)
+                        .is_ok_and(|v| v.eq_ignore_ascii_case(APO_CLSID))
+                        || fx
+                            .get_value::<Vec<String>, _>(FX_COMPOSITE_EFX)
+                            .is_ok_and(|l| contains_clsid(&l))
+                });
+            out.push(Endpoint {
+                guid,
+                flow,
+                name,
+                installed,
+            });
+        }
+    }
+    out
+}
+
+fn program_files_dir() -> PathBuf {
+    PathBuf::from(std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into()))
+        .join("Mixeur")
+}
+
+pub fn program_data_dir() -> PathBuf {
+    PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into()))
+        .join("Mixeur")
+}
+
+fn installed_dll() -> PathBuf {
+    program_files_dir().join("mixeur_apo.dll")
+}
+
+fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
+    let st = Command::new(cmd)
+        .args(args)
+        .status()
+        .with_context(|| format!("lancement de {cmd}"))?;
+    if !st.success() {
+        bail!("{cmd} {} a échoué ({st})", args.join(" "));
+    }
+    Ok(())
+}
+
+fn powershell(script: &str) -> anyhow::Result<()> {
+    run(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-Command", script],
+    )
+}
+
+fn stop_audio() -> anyhow::Result<()> {
+    powershell("Stop-Service -Name Audiosrv -Force")
+}
+
+fn start_audio() -> anyhow::Result<()> {
+    powershell("Start-Service -Name AudioEndpointBuilder; Start-Service -Name Audiosrv")
+}
+
+/// Dossier de journal accessible au service audio (LOCAL SERVICE, SID S-1-5-19).
+fn ensure_program_data() -> anyhow::Result<()> {
+    let dir = program_data_dir();
+    std::fs::create_dir_all(&dir)?;
+    run(
+        "icacls",
+        &[
+            &dir.to_string_lossy(),
+            "/grant",
+            "*S-1-5-19:(OI)(CI)M",
+            "/Q",
+        ],
+    )
+}
+
+fn copy_dll(src: &Path) -> anyhow::Result<()> {
+    let dest = installed_dll();
+    std::fs::create_dir_all(dest.parent().unwrap())?;
+    // audiodg met parfois une seconde à libérer la DLL après l'arrêt du service.
+    let mut last = None;
+    for _ in 0..20 {
+        match std::fs::copy(src, &dest) {
+            Ok(_) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    Err(anyhow!("copie de la DLL impossible : {}", last.unwrap()))
+}
+
+fn register_com(dll: &Path) -> anyhow::Result<()> {
+    let classes = hklm().open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS)?;
+    let (clsid, _) = classes.create_subkey(format!(r"CLSID\{APO_CLSID}"))?;
+    clsid.set_value("", &"Mixeur APO")?;
+    let (inproc, _) = clsid.create_subkey("InprocServer32")?;
+    inproc.set_value("", &dll.to_string_lossy().to_string())?;
+    inproc.set_value("ThreadingModel", &"Both")?;
+
+    let (apo, _) =
+        classes.create_subkey(format!(r"AudioEngine\AudioProcessingObjects\{APO_CLSID}"))?;
+    apo.set_value("FriendlyName", &"Mixeur")?;
+    apo.set_value("Copyright", &"Mixeur")?;
+    for (name, v) in [
+        ("MajorVersion", 1u32),
+        ("MinorVersion", 0),
+        ("Flags", 15), // APO_FLAG_DEFAULT | APO_FLAG_INPLACE
+        ("MinInputConnections", 1),
+        ("MaxInputConnections", 1),
+        ("MinOutputConnections", 1),
+        ("MaxOutputConnections", 1),
+        ("MaxInstances", u32::MAX),
+        ("NumAPOInterfaces", 1),
+    ] {
+        apo.set_value(name, &v)?;
+    }
+    apo.set_value("APOInterface0", &IID_IAUDIOPROCESSINGOBJECT)?;
+    Ok(())
+}
+
+fn unregister_com() {
+    let Ok(classes) = hklm().open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS) else {
+        return;
+    };
+    let _ = classes.delete_subkey_all(format!(r"CLSID\{APO_CLSID}"));
+    let _ = classes.delete_subkey_all(format!(r"AudioEngine\AudioProcessingObjects\{APO_CLSID}"));
+}
+
+fn fx_key(flow: Flow, guid: &str) -> anyhow::Result<RegKey> {
+    hklm()
+        .open_subkey_with_flags(
+            format!(r"{MMDEVICES}\{}\{guid}\FxProperties", flow.key()),
+            KEY_READ | KEY_SET_VALUE,
+        )
+        .context("accès aux effets du périphérique")
+}
+
+fn backup_key(flow: Flow, guid: &str) -> anyhow::Result<RegKey> {
+    Ok(hklm()
+        .create_subkey(format!(r"{BACKUP_KEY}\{}\{guid}", flow.key()))?
+        .0)
+}
+
+/// Sauvegarde une valeur d'effets avant d'y toucher — une seule fois : si une sauvegarde
+/// existe déjà (installation précédente), c'est elle qui contient l'original.
+fn backup_once(fx: &RegKey, backup: &RegKey, name: &str) -> anyhow::Result<()> {
+    let marker = format!("{ABSENT_MARKER}:{name}");
+    let already = backup.get_raw_value(name).is_ok()
+        || backup.get_value::<String, _>(&marker).is_ok()
+        // ancien format (première version) : un seul marqueur "absent" = nom de la valeur
+        || backup.get_value::<String, _>(ABSENT_MARKER).is_ok_and(|v| v == name);
+    if already {
+        return Ok(());
+    }
+    match fx.get_raw_value(name) {
+        Ok(raw) => backup.set_raw_value(name, &raw)?,
+        Err(_) => backup.set_value(&marker, &name)?,
+    }
+    Ok(())
+}
+
+/// Branche notre APO comme effet "endpoint" du périphérique.
+///
+/// Windows ignore les clés d'effets simples dès qu'une liste CompositeFX existe, et
+/// ne charge depuis ces listes que des APO fournis par un driver. On met donc les
+/// listes composites de côté (sauvegardées) et on déclare notre APO dans la clé
+/// simple `PKEY_FX_EndpointEffectClsid` — la méthode éprouvée d'Equalizer APO.
+fn attach(flow: Flow, guid: &str) -> anyhow::Result<()> {
+    let fx = fx_key(flow, guid)?;
+    let backup = backup_key(flow, guid)?;
+    for name in FX_COMPOSITE_ALL.iter().chain(FX_LEGACY_ALL.iter()) {
+        backup_once(&fx, &backup, name)?;
+    }
+    for name in FX_COMPOSITE_ALL {
+        let _ = fx.delete_value(name);
+    }
+    for name in FX_LEGACY_ALL {
+        if name != FX_LEGACY_EFX {
+            let _ = fx.delete_value(name);
+        }
+    }
+    fx.set_value(FX_LEGACY_EFX, &APO_CLSID)?;
+
+    // Modes de traitement acceptés par l'effet endpoint. Le casque déclarait déjà
+    // "mode par défaut" ; certains périphériques (le micro) n'ont pas cette clé : on l'ajoute.
+    backup_once(&fx, &backup, FX_EFX_MODES)?;
+    if fx.get_raw_value(FX_EFX_MODES).is_err() {
+        fx.set_value(FX_EFX_MODES, &vec![MODE_DEFAULT.to_string()])?;
+    }
+    Ok(())
+}
+
+/// Remet toutes les valeurs d'effets exactement comme avant.
+fn detach(flow: Flow, guid: &str) -> anyhow::Result<()> {
+    let fx = fx_key(flow, guid)?;
+    let backup_path = format!(r"{BACKUP_KEY}\{}\{guid}", flow.key());
+    let Ok(backup) = hklm().open_subkey_with_flags(&backup_path, KEY_READ) else {
+        // Pas de sauvegarde : on retire seulement nos traces.
+        if fx
+            .get_value::<String, _>(FX_LEGACY_EFX)
+            .is_ok_and(|v| v.eq_ignore_ascii_case(APO_CLSID))
+        {
+            let _ = fx.delete_value(FX_LEGACY_EFX);
+        }
+        return Ok(());
+    };
+    for item in backup.enum_values().flatten() {
+        let (name, raw) = item;
+        if let Some(target) = name.strip_prefix(&format!("{ABSENT_MARKER}:")) {
+            let _ = fx.delete_value(target);
+        } else if name == ABSENT_MARKER {
+            if let Ok(target) = backup.get_value::<String, _>(ABSENT_MARKER) {
+                let _ = fx.delete_value(target);
+            }
+        } else {
+            fx.set_raw_value(&name, &raw)?;
+        }
+    }
+    let _ = hklm().delete_subkey_all(&backup_path);
+    Ok(())
+}
+
+fn install_log(msg: &str) {
+    use std::io::Write;
+    let _ = std::fs::create_dir_all(program_data_dir());
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(program_data_dir().join("install.log"))
+    {
+        let _ = writeln!(f, "{msg}");
+    }
+}
+
+/// [admin] Installe l'APO sur un périphérique.
+pub fn install(flow: Flow, guid: &str, dll_src: &Path) -> anyhow::Result<()> {
+    if !dll_src.exists() {
+        bail!(
+            "DLL introuvable : {} (compile avec `cargo build --release`)",
+            dll_src.display()
+        );
+    }
+    ensure_program_data()?;
+    stop_audio()?;
+    let res = (|| -> anyhow::Result<()> {
+        copy_dll(dll_src)?;
+        register_com(&installed_dll())?;
+        attach(flow, guid)
+    })();
+    // Le son doit repartir quoi qu'il arrive.
+    let restart = start_audio();
+    res?;
+    restart
+}
+
+/// [admin] Retire l'APO d'un périphérique (et tout le reste si plus personne ne l'utilise).
+pub fn uninstall(flow: Flow, guid: &str) -> anyhow::Result<()> {
+    stop_audio()?;
+    let res = (|| -> anyhow::Result<()> {
+        detach(flow, guid)?;
+        if !list_endpoints().iter().any(|e| e.installed) {
+            unregister_com();
+            let _ = std::fs::remove_file(installed_dll());
+        }
+        Ok(())
+    })();
+    let restart = start_audio();
+    res?;
+    restart
+}
+
+/// [admin] Désinstallation complète : l'APO retiré de tous les périphériques (effets d'origine
+/// restaurés), puis la DLL, son enregistrement, ses sauvegardes et ses fichiers.
+pub fn uninstall_all() -> anyhow::Result<()> {
+    stop_audio()?;
+    let res = (|| -> anyhow::Result<()> {
+        for ep in list_endpoints().into_iter().filter(|e| e.installed) {
+            detach(ep.flow, &ep.guid)?;
+        }
+        unregister_com();
+        let _ = hklm().delete_subkey_all(r"SOFTWARE\Mixeur");
+        Ok(())
+    })();
+    let restart = start_audio();
+    // Une fois le service audio relancé, plus personne ne tient la DLL.
+    let _ = std::fs::remove_file(installed_dll());
+    let _ = std::fs::remove_dir(program_files_dir());
+    let _ = std::fs::remove_dir_all(program_data_dir());
+    res?;
+    restart
+}
+
+/// Point d'entrée du mode admin : `mixeur.exe --apo-install <Render|Capture> <guid> <dll>`
+/// ou `--apo-uninstall <Render|Capture> <guid>`. Retourne `None` si ce n'est pas ce mode.
+pub fn run_admin_command(args: &[String]) -> Option<i32> {
+    let cmd = args.get(1)?.as_str();
+    if cmd != "--apo-install" && cmd != "--apo-uninstall" && cmd != "--apo-uninstall-all" {
+        return None;
+    }
+    let res = (|| -> anyhow::Result<()> {
+        if cmd == "--apo-uninstall-all" {
+            return uninstall_all();
+        }
+        let flow = Flow::parse(args.get(2).map(String::as_str).unwrap_or(""))
+            .context("type de périphérique")?;
+        let guid = args.get(3).context("périphérique manquant")?;
+        if cmd == "--apo-install" {
+            install(
+                flow,
+                guid,
+                Path::new(args.get(4).context("chemin de la DLL manquant")?),
+            )
+        } else {
+            uninstall(flow, guid)
+        }
+    })();
+    Some(match res {
+        Ok(()) => {
+            install_log(&format!("OK : {}", args[1..].join(" ")));
+            0
+        }
+        Err(e) => {
+            install_log(&format!("ERREUR ({}) : {e:#}", args[1..].join(" ")));
+            1
+        }
+    })
+}
+
+/// Relance `mixeur.exe` avec les droits admin (fenêtre UAC) et attend la fin.
+/// Retourne le code de sortie (0 = succès).
+pub fn run_elevated(args: &[String]) -> anyhow::Result<u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+    use windows::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    use windows::core::{HSTRING, PCWSTR};
+
+    let exe = HSTRING::from(std::env::current_exe()?.as_os_str());
+    let params = HSTRING::from(
+        args.iter()
+            .map(|a| format!("\"{a}\""))
+            .collect::<Vec<_>>()
+            .join(" "),
+    );
+    let verb = HSTRING::from("runas");
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(exe.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    unsafe {
+        ShellExecuteExW(&mut info).context("élévation refusée ou impossible")?;
+        if info.hProcess.is_invalid() {
+            bail!("processus admin introuvable");
+        }
+        WaitForSingleObject(info.hProcess, INFINITE);
+        let mut code = 1u32;
+        let _ = GetExitCodeProcess(info.hProcess, &mut code);
+        let _ = CloseHandle(info.hProcess);
+        Ok(code)
+    }
+}
+
+/// Dernière ligne du journal de l'APO (écrit par la DLL quand Windows la charge).
+pub fn apo_last_log() -> Option<String> {
+    let text = std::fs::read_to_string(program_data_dir().join("apo.log")).ok()?;
+    text.lines().last().map(str::to_owned)
+}
+
+/// Dernière ligne du journal d'installation.
+pub fn install_last_log() -> Option<String> {
+    let text = std::fs::read_to_string(program_data_dir().join("install.log")).ok()?;
+    text.lines().last().map(str::to_owned)
+}
+
+// ═══════════════════ liaison en direct avec l'APO (mémoire partagée) ═══════════════════
+
+use mixeur_dsp::shared::{ApoSettings, SharedBlock, mapping_name, settings_path};
+
+/// La zone partagée d'un périphérique, ouverte par Mixeur. Créée par l'APO : si
+/// l'ouverture échoue, c'est que Windows n'a pas (encore) chargé l'APO.
+pub struct ApoLink {
+    handle: windows::Win32::Foundation::HANDLE,
+    view: *mut std::ffi::c_void,
+}
+
+/// Pourquoi on n'a pas pu rejoindre l'APO.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkError {
+    /// Pas de zone partagée : aucune appli n'utilise le périphérique, ou APO pas installé.
+    Absent,
+    /// La DLL chargée par Windows est d'une ancienne version de Mixeur : à réinstaller.
+    Outdated,
+}
+
+// La vue mappée reste valide tant que l'objet existe : on peut la passer à un autre thread.
+unsafe impl Send for ApoLink {}
+
+impl ApoLink {
+    pub fn open(guid: &str) -> Result<ApoLink, LinkError> {
+        use mixeur_dsp::shared::MAGIC;
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Memory::{
+            FILE_MAP_READ, FILE_MAP_WRITE, MapViewOfFile, OpenFileMappingW,
+        };
+        use windows::core::HSTRING;
+        unsafe {
+            // Seulement lecture + écriture : c'est tout ce que l'APO accorde à ton compte.
+            let access = FILE_MAP_READ | FILE_MAP_WRITE;
+            let handle = OpenFileMappingW(access.0, false, &HSTRING::from(mapping_name(guid)))
+                .map_err(|_| LinkError::Absent)?;
+            let view = MapViewOfFile(handle, access, 0, 0, size_of::<SharedBlock>());
+            if view.Value.is_null() {
+                // Zone plus petite que la nôtre : créée par une ancienne DLL.
+                let _ = CloseHandle(handle);
+                return Err(LinkError::Outdated);
+            }
+            let link = ApoLink {
+                handle,
+                view: view.Value,
+            };
+            let b = link.block();
+            if b.is_valid() {
+                Ok(link)
+            } else if b.magic.load(std::sync::atomic::Ordering::Acquire) == MAGIC {
+                Err(LinkError::Outdated)
+            } else {
+                Err(LinkError::Absent)
+            }
+        }
+    }
+
+    pub fn block(&self) -> &SharedBlock {
+        unsafe { &*(self.view as *const SharedBlock) }
+    }
+}
+
+impl Drop for ApoLink {
+    fn drop(&mut self) {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Memory::{MEMORY_MAPPED_VIEW_ADDRESS, UnmapViewOfFile};
+        unsafe {
+            let _ = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.view });
+            let _ = CloseHandle(self.handle);
+        }
+    }
+}
+
+fn program_data_str() -> String {
+    std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into())
+}
+
+/// Réglages APO sauvegardés d'un périphérique (relus aussi par l'APO au démarrage du son).
+pub fn load_apo_settings(guid: &str) -> Option<ApoSettings> {
+    let text = std::fs::read_to_string(settings_path(&program_data_str(), guid)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn save_apo_settings(guid: &str, s: &ApoSettings) {
+    let path = PathBuf::from(settings_path(&program_data_str(), guid));
+    if let Ok(text) = serde_json::to_string_pretty(s) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, text).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lecture seule, sans admin : liste les périphériques et l'état de l'APO.
+    /// `cargo test -p mixeur endpoints -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn endpoints_are_listed() {
+        let eps = list_endpoints();
+        for e in &eps {
+            println!("{:?} {} [{}] apo={}", e.flow, e.name, e.guid, e.installed);
+        }
+        assert!(eps.iter().any(|e| e.flow == Flow::Render));
+    }
+}
+
+/// Chemin de la DLL compilée, à côté de mixeur.exe.
+pub fn built_dll() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("mixeur_apo.dll")))
+        .unwrap_or_else(|| PathBuf::from("mixeur_apo.dll"))
+}
+
+/// La DLL installée dans Program Files diffère de celle qu'on vient de compiler :
+/// il faut la réinstaller (Mettre à jour) pour profiter des nouveautés.
+pub fn apo_update_available() -> bool {
+    match (std::fs::read(installed_dll()), std::fs::read(built_dll())) {
+        (Ok(a), Ok(b)) => a != b,
+        _ => false,
+    }
+}

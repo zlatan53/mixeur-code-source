@@ -1,0 +1,55 @@
+[package]
+name = "mixeur"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+cpal = "0.18.2"
+# glow (OpenGL) plutôt que wgpu : bien plus léger en mémoire pour une interface 2D.
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "clipboard", "default_fonts"] }
+egui-phosphor = "0.15.0"
+mixeur-dsp = { version = "0.1.0", path = "dsp" }
+raw-window-handle = "0.6"
+ringbuf = "0.6.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+symphonia = { version = "0.6.1", features = ["mp3", "aac", "isomp4"] }
+windows = { version = "0.101", features = ["Win32_UI_Shell", "Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_System_Memory", "Win32_Security", "Win32_Media_Audio", "Win32_Media_Multimedia", "Win32_Media_KernelStreaming", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_Common", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
+windows-core = "0.101"
+winreg = "0.56.0"
+
+# `cargo run --release` : pour le quotidien. Déjà très rapide à l'exécution, et
+# une modification ne recompile que notre code (quelques secondes).
+[profile.release]
+opt-level = 3
+# (pas de panic = "abort" : la DLL de l'APO doit pouvoir rattraper ses paniques)
+
+# Le traitement temps réel (DSP + DLL de l'APO) : optimisé d'un seul bloc. Petits crates,
+# donc ça ne rallonge presque pas la compilation.
+[profile.release.package.mixeur-dsp]
+codegen-units = 1
+
+[profile.release.package.mixeur-apo]
+codegen-units = 1
+
+# `cargo build --profile dist` : la version finale, optimisée au maximum.
+# Tout le programme (egui, wgpu…) est réoptimisé d'un bloc : 2-3 min à chaque fois.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+
+# En debug, on optimise quand même les dépendances (compilées une seule fois) :
+# l'interface reste fluide sans ralentir la compilation de notre code.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Le projet = l'appli Mixeur + la DLL de l'APO (dossier apo/).
+[workspace]
+members = ["apo", "dsp", "setup"]
+# `cargo build` / `cargo run` compilent aussi la DLL (elle atterrit à côté de mixeur.exe).
+default-members = [".", "apo", "dsp"]
+
+[build-dependencies]
+embed-resource = "3.0.12"

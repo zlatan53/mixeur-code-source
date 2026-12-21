@@ -1,0 +1,14 @@
+[package]
+name = "mixeur-setup"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "MixeurSetup"
+path = "src/main.rs"
+
+[dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"
