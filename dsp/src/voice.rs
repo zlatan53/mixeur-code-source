@@ -1,8 +1,8 @@
 //! Effets de voix, calculés dans l'APO du micro (donc actifs dans toutes les applis,
 //! même Mixeur fermé).
 //!
-//! Chaîne, sur un signal mono : porte de bruit → hauteur (autotune + transposition)
-//! → robot → radio → écho → réverb.
+//! Chaîne, sur un signal mono : porte de bruit → voix régulière → hauteur (autotune +
+//! transposition) → robot → radio → écho → réverb.
 //!
 //! Temps réel : tout est alloué dans `VoiceFx::new` (hors traitement), rien ensuite.
 
@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::biquad::{BandSettings, Biquad, Coeffs, FilterKind};
 use crate::denoise::Denoiser;
+use crate::level::Leveler;
 
 // ───────────────────────── réglages ─────────────────────────
 
@@ -55,6 +56,10 @@ pub struct VoiceSettings {
     pub noise_on: bool,
     /// 0..1 : à quel point on coupe quand tu ne parles pas.
     pub noise_strength: f32,
+    /// Voix régulière : remonte les murmures, retient les cris.
+    pub level_on: bool,
+    /// 0..1 : à quel point on rapproche tout du même niveau.
+    pub level_amount: f32,
 }
 
 impl Default for VoiceSettings {
@@ -82,6 +87,8 @@ impl Default for VoiceSettings {
             reverb_mix: 0.25,
             noise_on: false,
             noise_strength: 0.5,
+            level_on: false,
+            level_amount: 0.6,
         }
     }
 }
@@ -94,6 +101,7 @@ pub const VOICE_WORDS: usize = 32;
 impl VoiceSettings {
     pub fn any_on(&self) -> bool {
         self.noise_on
+            || self.level_on
             || self.gate_on
             || self.pitch_on
             || self.tune_on
@@ -131,6 +139,8 @@ impl VoiceSettings {
             f(self.reverb_mix),
             b(self.noise_on),
             f(self.noise_strength),
+            b(self.level_on),
+            f(self.level_amount),
         ];
         w[..used.len()].copy_from_slice(&used);
         w
@@ -166,6 +176,8 @@ impl VoiceSettings {
             reverb_mix: f(19, 0.0, 1.0),
             noise_on: b(20),
             noise_strength: f(21, 0.0, 1.0),
+            level_on: b(22),
+            level_amount: f(23, 0.0, 1.0),
         }
     }
 }
@@ -453,6 +465,7 @@ pub struct VoiceFx {
     echo_pos: usize,
     reverb: Reverb,
     denoiser: Denoiser,
+    leveler: Leveler,
 }
 
 impl VoiceFx {
@@ -481,10 +494,14 @@ impl VoiceFx {
             echo_pos: 0,
             reverb: Reverb::new(sr),
             denoiser: Denoiser::new(sr),
+            leveler: Leveler::new(sr),
         }
     }
 
     pub fn set(&mut self, s: VoiceSettings) {
+        if s.level_on && !self.s.level_on {
+            self.leveler.reset();
+        }
         self.s = s;
     }
 
@@ -520,6 +537,11 @@ impl VoiceFx {
             let (target, t) = if open { (1.0, 0.002) } else { (0.0, 0.120) };
             self.gate_gain += (target - self.gate_gain) * (1.0 / (t * self.sr)).min(1.0);
             y *= self.gate_gain;
+        }
+
+        // Après le nettoyage (pour ne pas remonter le bruit), avant les effets.
+        if s.level_on {
+            y = self.leveler.process(y, s.level_amount);
         }
 
         if s.pitch_on || s.tune_on {

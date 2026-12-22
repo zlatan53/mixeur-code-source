@@ -68,6 +68,10 @@ pub fn process_exe(pid: u32) -> Option<String> {
 
 /// Le nom d'une appli tel qu'on le lit : "FortniteClient-Win64-Shipping" → "Fortnite".
 pub fn app_name(exe: &str) -> String {
+    // "FiveM_b3258_GTAProcess" : le numéro change selon le serveur.
+    if exe.starts_with("FiveM_") {
+        return "FiveM".into();
+    }
     let mut n = exe;
     for suffix in ["-Win64-Shipping", "-WinGDK-Shipping", "-Win64", "Client"] {
         n = n.strip_suffix(suffix).filter(|s| !s.is_empty()).unwrap_or(n);

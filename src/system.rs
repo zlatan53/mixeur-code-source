@@ -115,7 +115,7 @@ fn contains_clsid(list: &[String]) -> bool {
 
 /// (Debug : MIXEUR_DEMO montre deux faux périphériques, pour les captures d'écran. Le vrai son
 /// n'est jamais touché, et rien n'est enregistré pour eux.)
-fn demo() -> bool {
+pub fn demo() -> bool {
     cfg!(debug_assertions) && std::env::var_os("MIXEUR_DEMO").is_some()
 }
 

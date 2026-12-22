@@ -21,6 +21,7 @@ use crate::filepick;
 use crate::hotkeys::{Action, Binding, Hotkey, Hotkeys};
 use crate::loopback;
 use crate::micfeed::MicFeed;
+use crate::micmute::MicSwitch;
 use crate::soundboard::{self, Clip, RATE};
 use crate::motion::{self, mix};
 use crate::theme::*;
@@ -36,6 +37,11 @@ pub struct MicCtx<'a> {
     pub vad: f32,
     pub linked: bool,
     pub outdated: bool,
+    /// Micro coupé, et signe à l'écran tant qu'il l'est.
+    pub muted: &'a mut bool,
+    pub badge: &'a mut bool,
+    /// Le micro par défaut de Windows, si ce n'est pas un de ceux que Mixeur sait couper.
+    pub other_mic: Option<String>,
     /// "M'entendre dans le casque" (retour du micro, effets compris).
     pub monitor_on: &'a mut bool,
     pub monitor_db: &'a mut f32,
@@ -79,6 +85,7 @@ pub struct Studio {
     renaming: Option<u64>,
     hotkeys: Option<Hotkeys>,
     stop_hotkey: Option<Hotkey>,
+    mic_hotkey: Option<Hotkey>,
     /// On attend une combinaison de touches pour ce raccourci.
     capturing: Option<Target>,
     /// "M'entendre dans le casque" est actif : la soundboard s'entend déjà par le micro,
@@ -91,6 +98,7 @@ pub struct Studio {
 enum Target {
     Sound(u64),
     StopAll,
+    Mic,
 }
 
 fn decode_job(paths: Vec<PathBuf>) -> DecodeJob {
@@ -112,9 +120,9 @@ fn display_name(path: &std::path::Path) -> String {
 }
 
 impl Studio {
-    pub fn new(cfg: &StudioConfig, ctx: &egui::Context) -> Studio {
+    pub fn new(cfg: &StudioConfig, ctx: &egui::Context, mic: MicSwitch) -> Studio {
         let feed = MicFeed::new(cfg.board_mic, cfg.board_monitor, cfg.share_volume);
-        let hotkeys = Hotkeys::start(ctx.clone(), feed.player.clone());
+        let hotkeys = Hotkeys::start(ctx.clone(), feed.player.clone(), mic);
         let mut s = Studio {
             feed,
             sounds: Vec::new(),
@@ -130,6 +138,7 @@ impl Studio {
             renaming: None,
             hotkeys,
             stop_hotkey: cfg.stop_hotkey,
+            mic_hotkey: cfg.mic_hotkey,
             capturing: None,
             mic_monitor: false,
         };
@@ -164,6 +173,7 @@ impl Studio {
             share_mode: self.share_mode,
             share_apps: self.share_apps.clone(),
             stop_hotkey: self.stop_hotkey,
+            mic_hotkey: self.mic_hotkey,
         }
     }
 
@@ -291,6 +301,8 @@ impl Studio {
                             s.started = None;
                         }
                     }
+                    // L'interface lit l'état du micro à chaque image (`MicSwitch::changed`).
+                    Action::ToggleMic => {}
                 }
             }
         }
@@ -347,6 +359,12 @@ impl Studio {
                     action: Action::StopAll,
                 });
             }
+            if let Some(hk) = self.mic_hotkey {
+                list.push(Binding {
+                    hotkey: hk,
+                    action: Action::ToggleMic,
+                });
+            }
         }
         if let Some(h) = &mut self.hotkeys {
             h.set(list);
@@ -361,8 +379,10 @@ impl Studio {
                     s.hotkey = None;
                 }
             }
-            if self.stop_hotkey == Some(k) {
-                self.stop_hotkey = None;
+            for other in [&mut self.stop_hotkey, &mut self.mic_hotkey] {
+                if *other == Some(k) {
+                    *other = None;
+                }
             }
         }
         match target {
@@ -372,6 +392,7 @@ impl Studio {
                 }
             }
             Target::StopAll => self.stop_hotkey = hk,
+            Target::Mic => self.mic_hotkey = hk,
         }
     }
 
@@ -379,15 +400,15 @@ impl Studio {
     fn auto_hotkeys(&mut self) {
         for i in 0..self.sounds.len().min(9) {
             let hk = Hotkey::ctrl_shift(0x31 + i as u32);
-            let used =
-                self.sounds.iter().any(|s| s.hotkey == Some(hk)) || self.stop_hotkey == Some(hk);
+            let used = self.sounds.iter().any(|s| s.hotkey == Some(hk))
+                || [self.stop_hotkey, self.mic_hotkey].contains(&Some(hk));
             if self.sounds[i].hotkey.is_none() && !used {
                 self.sounds[i].hotkey = Some(hk);
             }
         }
         if self.stop_hotkey.is_none() {
             let hk = Hotkey::ctrl_shift(0x30);
-            if !self.sounds.iter().any(|s| s.hotkey == Some(hk)) {
+            if self.mic_hotkey != Some(hk) && !self.sounds.iter().any(|s| s.hotkey == Some(hk)) {
                 self.stop_hotkey = Some(hk);
             }
         }
@@ -405,6 +426,7 @@ impl Studio {
         let Some(target) = self.capturing else { return };
         let what = match target {
             Target::StopAll => tr("Tout arrêter").to_string(),
+            Target::Mic => tr("Couper le micro").to_string(),
             Target::Sound(id) => self
                 .sounds
                 .iter()
@@ -512,10 +534,12 @@ impl Studio {
                 section_label(ui, tr("Préréglages"));
                 ui.add_space(4.0);
                 for (name, preset) in presets() {
-                    // Les préréglages ne touchent pas à la suppression de bruit.
+                    // Les préréglages ne touchent pas au nettoyage de la voix.
                     let preset = VoiceSettings {
                         noise_on: mic.voice.noise_on,
                         noise_strength: mic.voice.noise_strength,
+                        level_on: mic.voice.level_on,
+                        level_amount: mic.voice.level_amount,
                         ..preset
                     };
                     let on = *mic.voice == preset;
@@ -527,11 +551,15 @@ impl Studio {
         });
         ui.add_space(14.0);
 
+        self.mute_card(ui, mic.muted, mic.badge, mic.other_mic.as_deref());
+        ui.add_space(14.0);
         monitor_card(ui, mic.monitor_on, mic.monitor_db, &mic.monitor_out);
         ui.add_space(14.0);
         let v = mic.voice;
         let pitch = mic.pitch;
         noise_card(ui, v, mic.vad);
+        ui.add_space(14.0);
+        level_card(ui, v);
         ui.add_space(14.0);
         // Grille régulière : 4 colonnes (2 si la fenêtre est étroite), 8 cartes identiques.
         let gap = 12.0;
@@ -549,6 +577,92 @@ impl Studio {
 
         ui.add_space(2.0);
         self.share_card(ui);
+        self.capture_modal(&ui.ctx().clone());
+    }
+
+    /// "Couper le micro" : le bouton, sa touche, et le signe à l'écran.
+    fn mute_card(&mut self, ui: &mut Ui, muted: &mut bool, badge: &mut bool, other: Option<&str>) {
+        let off = motion::toward(ui, "mic-off", *muted);
+        let failed = self.failed_hotkeys();
+        Frame::new()
+            .fill(SURFACE)
+            .stroke(Stroke::new(1.0, mix(BORDER, DANGER.gamma_multiply(0.7), off)))
+            .corner_radius(10)
+            .inner_margin(Margin::same(16))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
+                    ui.painter()
+                        .rect_filled(r, 9.0, mix(SURFACE_3, DANGER.gamma_multiply(0.16), off));
+                    let ic = if *muted { icon::MICROPHONE_SLASH } else { icon::MICROPHONE };
+                    let fg = mix(TEXT_MUTED, DANGER, off);
+                    ui.painter()
+                        .text(r.center(), Align2::CENTER_CENTER, ic, body(18.0), fg);
+                    ui.add_space(2.0);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        ui.label(
+                            RichText::new(tr("Couper le micro")).font(semibold(14.0)).color(TEXT),
+                        );
+                        ui.label(
+                            RichText::new(tr("Une touche suffit, même en jeu. Ta soundboard et la musique partagée continuent."))
+                                .size(12.0)
+                                .color(TEXT_MUTED),
+                        );
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let (ic, label) = if *muted {
+                            (icon::MICROPHONE, tr("Rouvrir"))
+                        } else {
+                            (icon::MICROPHONE_SLASH, tr("Couper"))
+                        };
+                        if widgets::primary_button(ui, ic, label, *muted).clicked() {
+                            *muted = !*muted;
+                        }
+                        ui.add_space(8.0);
+                        let label = self
+                            .mic_hotkey
+                            .map_or(tr("Choisir une touche…").to_string(), |h| h.label());
+                        let r = widgets::chip(ui, &label, self.mic_hotkey.is_some())
+                            .on_hover_text(tr("Clic pour changer la touche, clic droit pour la retirer"));
+                        if r.clicked() {
+                            self.capturing = Some(Target::Mic);
+                        }
+                        if r.secondary_clicked() {
+                            self.mic_hotkey = None;
+                        }
+                    });
+                });
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    widgets::switch(ui, badge);
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(tr("Garder un petit signe en haut de l'écran tant que le micro est coupé"))
+                            .size(12.5)
+                            .color(TEXT_MUTED),
+                    );
+                });
+                if self.mic_hotkey.is_some_and(|h| failed.contains(&h)) {
+                    ui.add_space(8.0);
+                    widgets::notice(
+                        ui,
+                        icon::WARNING_CIRCLE,
+                        DANGER,
+                        tr("Cette touche est déjà utilisée par une autre appli : choisis-en une autre."),
+                    );
+                }
+                if let Some(name) = other {
+                    ui.add_space(8.0);
+                    widgets::notice(
+                        ui,
+                        icon::WARNING_CIRCLE,
+                        DANGER,
+                        &trf!("Windows utilise « {} » par défaut, et Mixeur n'est pas branché dessus : la touche ne coupe pas ce micro-là. Active-le dans Intégration Windows.", name),
+                    );
+                }
+            });
     }
 
     fn share_card(&mut self, ui: &mut Ui) {
@@ -1622,6 +1736,52 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
                             .color(TEXT_FAINT),
                         );
                     });
+                });
+            });
+        });
+}
+
+/// Voix régulière : pleine largeur, comme la suppression de bruit.
+fn level_card(ui: &mut Ui, v: &mut VoiceSettings) {
+    let on = v.level_on;
+    let lit = motion::toward(ui, ("effet", tr("Voix régulière")), on);
+    Frame::new()
+        .fill(SURFACE)
+        .stroke(Stroke::new(
+            1.0,
+            mix(BORDER, accent().gamma_multiply(0.7), lit),
+        ))
+        .corner_radius(10)
+        .inner_margin(Margin::same(16))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            card_header(
+                ui,
+                icon::WAVEFORM,
+                tr("Voix régulière"),
+                tr("Que tu chuchotes ou que tu cries, les autres t'entendent à peu près au même niveau"),
+                Some(&mut v.level_on),
+            );
+            ui.add_enabled_ui(on, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(380.0);
+                        widgets::slider(
+                            ui,
+                            tr("Intensité"),
+                            &mut v.level_amount,
+                            0.0..=1.0,
+                            0.6,
+                            pct,
+                        );
+                    });
+                    ui.add_space(28.0);
+                    ui.label(
+                        RichText::new(tr("Si on entend trop ta pièce entre tes phrases, baisse l'intensité\n\
+                             ou allume la suppression de bruit."))
+                        .size(12.0)
+                        .color(TEXT_FAINT),
+                    );
                 });
             });
         });

@@ -1486,3 +1486,59 @@ Coral
 Koralle
 Corallo
 Coral
+
+Volume par application
+Volume per app
+Volumen por aplicación
+Lautstärke pro App
+Volume per app
+Volume por aplicativo
+
+coupé
+muted
+silenciado
+stumm
+disattivato
+silenciado
+
+Baisser la musique quand quelqu'un parle
+Lower the music when someone talks
+Bajar la música cuando alguien habla
+Musik leiser machen, wenn jemand spricht
+Abbassa la musica quando qualcuno parla
+Abaixar a música quando alguém fala
+
+Quelqu'un parle : la musique est baissée
+Someone is talking: the music is lowered
+Alguien está hablando: la música está más baja
+Jemand spricht: Die Musik ist leiser
+Qualcuno parla: la musica è abbassata
+Alguém está falando: a música está mais baixa
+
+Elle remonte toute seule juste après
+It comes back up on its own right after
+Vuelve a subir sola justo después
+Danach wird sie von selbst wieder lauter
+Subito dopo risale da sola
+Ela volta sozinha logo depois
+
+Quand ça parle sur
+When people talk on
+Cuando se habla en
+Wenn gesprochen wird in
+Quando si parla su
+Quando se fala em
+
+Baisser
+Lower
+Bajar
+Leiser machen
+Abbassa
+Abaixar
+
+Volume gardé pendant ce temps
+Volume kept meanwhile
+Volumen que se mantiene mientras tanto
+Verbleibende Lautstärke
+Volume mantenuto nel frattempo
+Volume mantido enquanto isso

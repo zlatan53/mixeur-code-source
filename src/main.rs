@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod appeq;
+mod appvol;
 mod config;
 mod dsp;
 mod engine;
@@ -12,7 +13,9 @@ mod logo;
 mod lang;
 mod loopback;
 mod micfeed;
+mod micmute;
 mod motion;
+mod overlay;
 mod presets;
 mod setup_ui;
 mod soundboard;

@@ -1042,3 +1042,108 @@ formato de entrada no compatible: {}
 Eingangsformat nicht unterstützt: {}
 formato di ingresso non supportato: {}
 formato de entrada não suportado: {}
+
+Couper le micro
+Mute the microphone
+Silenciar el micrófono
+Mikrofon stummschalten
+Disattiva il microfono
+Silenciar o microfone
+
+Une touche suffit, même en jeu. Ta soundboard et la musique partagée continuent.
+One key is enough, even in game. Your soundboard and shared music keep playing.
+Basta una tecla, incluso jugando. Tu soundboard y la música compartida siguen sonando.
+Eine Taste genügt, auch im Spiel. Dein Soundboard und die geteilte Musik laufen weiter.
+Basta un tasto, anche in gioco. La soundboard e la musica condivisa continuano.
+Basta uma tecla, mesmo jogando. Sua soundboard e a música compartilhada continuam.
+
+Rouvrir
+Unmute
+Reactivar
+Einschalten
+Riattiva
+Reativar
+
+Couper
+Mute
+Silenciar
+Stummschalten
+Disattiva
+Silenciar
+
+Choisir une touche…
+Choose a key…
+Elegir una tecla…
+Taste wählen…
+Scegli un tasto…
+Escolher uma tecla…
+
+Clic pour changer la touche, clic droit pour la retirer
+Click to change the key, right-click to remove it
+Clic para cambiar la tecla, clic derecho para quitarla
+Klick, um die Taste zu ändern, Rechtsklick, um sie zu entfernen
+Clic per cambiare il tasto, clic destro per rimuoverlo
+Clique para mudar a tecla, clique com o botão direito para removê-la
+
+Garder un petit signe en haut de l'écran tant que le micro est coupé
+Keep a small sign at the top of the screen while the microphone is muted
+Mantener una pequeña señal en la parte superior de la pantalla mientras el micrófono esté silenciado
+Oben am Bildschirm ein kleines Zeichen zeigen, solange das Mikrofon stumm ist
+Mantieni un piccolo segno in alto sullo schermo finché il microfono è disattivato
+Manter um pequeno sinal no topo da tela enquanto o microfone estiver silenciado
+
+Cette touche est déjà utilisée par une autre appli : choisis-en une autre.
+This key is already used by another app: choose a different one.
+Otra aplicación ya usa esta tecla: elige otra.
+Diese Taste wird schon von einer anderen App verwendet: Wähle eine andere.
+Questo tasto è già usato da un'altra app: scegline un altro.
+Esta tecla já é usada por outro aplicativo: escolha outra.
+
+Windows utilise « {} » par défaut, et Mixeur n'est pas branché dessus : la touche ne coupe pas ce micro-là. Active-le dans Intégration Windows.
+Windows uses “{}” by default, and Mixeur is not connected to it: the key does not mute that microphone. Turn it on in Windows integration.
+Windows usa «{}» por defecto y Mixeur no está conectado a él: la tecla no silencia ese micrófono. Actívalo en Integración con Windows.
+Windows verwendet standardmäßig „{}“, und Mixeur ist damit nicht verbunden: Die Taste schaltet dieses Mikrofon nicht stumm. Aktiviere es in der Windows-Integration.
+Windows usa «{}» come predefinito e Mixeur non è collegato: il tasto non disattiva quel microfono. Attivalo in Integrazione con Windows.
+O Windows usa “{}” por padrão e o Mixeur não está conectado a ele: a tecla não silencia esse microfone. Ative-o em Integração com o Windows.
+
+Voix régulière
+Steady voice
+Voz uniforme
+Gleichmäßige Stimme
+Voce uniforme
+Voz uniforme
+
+Que tu chuchotes ou que tu cries, les autres t'entendent à peu près au même niveau
+Whether you whisper or shout, others hear you at about the same level
+Tanto si susurras como si gritas, los demás te oyen más o menos al mismo nivel
+Ob du flüsterst oder schreist, die anderen hören dich ungefähr gleich laut
+Che tu sussurri o gridi, gli altri ti sentono più o meno allo stesso livello
+Sussurrando ou gritando, os outros ouvem você mais ou menos no mesmo nível
+
+Si on entend trop ta pièce entre tes phrases, baisse l'intensité\nou allume la suppression de bruit.
+If your room is too audible between sentences, lower the intensity\nor turn on noise suppression.
+Si se oye demasiado tu habitación entre frases, baja la intensidad\no activa la supresión de ruido.
+Wenn man deinen Raum zwischen den Sätzen zu sehr hört, senke die Stärke\noder schalte die Rauschunterdrückung ein.
+Se si sente troppo la stanza tra una frase e l'altra, abbassa l'intensità\no attiva la soppressione del rumore.
+Se o som do ambiente aparece demais entre as frases, diminua a intensidade\nou ative a supressão de ruído.
+
+Micro coupé
+Microphone muted
+Micrófono silenciado
+Mikrofon stumm
+Microfono disattivato
+Microfone silenciado
+
+Micro ouvert
+Microphone on
+Micrófono activado
+Mikrofon an
+Microfono attivo
+Microfone ligado
+
+Aucun micro branché sur Mixeur
+No microphone connected to Mixeur
+Ningún micrófono conectado a Mixeur
+Kein Mikrofon mit Mixeur verbunden
+Nessun microfono collegato a Mixeur
+Nenhum microfone conectado ao Mixeur

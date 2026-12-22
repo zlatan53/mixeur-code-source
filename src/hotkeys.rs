@@ -1,8 +1,8 @@
-//! Raccourcis clavier globaux de la soundboard : ils marchent même quand Mixeur est en
+//! Raccourcis clavier globaux (soundboard, couper le micro) : ils marchent même quand Mixeur est en
 //! arrière-plan ou réduit (en pleine partie, dans Discord…).
 //!
 //! Windows envoie `WM_HOTKEY` au thread qui a appelé `RegisterHotKey` : on a donc un thread
-//! dédié avec sa boucle de messages. C'est **lui** qui lance le son (via `PlayHandle`) :
+//! dédié avec sa boucle de messages. C'est **lui** qui agit (via `PlayHandle` et `MicSwitch`) :
 //! quand Mixeur est réduit, l'interface ne se redessine plus, on ne peut pas compter sur elle.
 
 use std::sync::mpsc;
@@ -24,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::lang::tr;
 use crate::micfeed::PlayHandle;
+use crate::micmute::MicSwitch;
 use crate::soundboard::Clip;
 
 // ───────────────────────── combinaison ─────────────────────────
@@ -164,6 +165,7 @@ fn key_name(vk: u32) -> String {
 pub enum Action {
     Play { sound: u64, clip: Clip, volume: f32 },
     StopAll,
+    ToggleMic,
 }
 
 #[derive(Clone)]
@@ -190,14 +192,14 @@ pub struct Hotkeys {
 }
 
 impl Hotkeys {
-    pub fn start(ctx: egui::Context, player: PlayHandle) -> Option<Hotkeys> {
+    pub fn start(ctx: egui::Context, player: PlayHandle, mic: MicSwitch) -> Option<Hotkeys> {
         let table = Arc::new(Mutex::new(Table::default()));
         let (fired_tx, fired) = mpsc::channel();
         let (id_tx, id_rx) = mpsc::channel();
         let t = table.clone();
         let thread = std::thread::Builder::new()
             .name("hotkeys".into())
-            .spawn(move || run(t, player, fired_tx, ctx, id_tx))
+            .spawn(move || run(t, player, mic, fired_tx, ctx, id_tx))
             .ok()?;
         let thread_id = id_rx.recv().ok()?;
         Some(Hotkeys {
@@ -251,6 +253,7 @@ impl Drop for Hotkeys {
 fn run(
     table: Arc<Mutex<Table>>,
     player: PlayHandle,
+    mic: MicSwitch,
     fired: mpsc::Sender<Action>,
     ctx: egui::Context,
     id_tx: mpsc::Sender<u32>,
@@ -279,6 +282,7 @@ fn run(
                                 volume,
                             } => player.play(*sound, clip, *volume),
                             Action::StopAll => player.stop_all(),
+                            Action::ToggleMic => mic.toggle(),
                         }
                         let _ = fired.send(a);
                         ctx.request_repaint();
@@ -341,7 +345,7 @@ mod tests {
     fn global_hotkey_fires() {
         use windows::Win32::UI::Input::KeyboardAndMouse::*;
         let (handle, _a, _b) = PlayHandle::detached();
-        let mut hk = Hotkeys::start(egui::Context::default(), handle).unwrap();
+        let mut hk = Hotkeys::start(egui::Context::default(), handle, MicSwitch::new(false)).unwrap();
         let combo = Hotkey {
             ctrl: true,
             alt: true,

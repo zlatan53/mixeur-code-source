@@ -3,6 +3,7 @@
 
 pub mod biquad;
 pub mod denoise;
+pub mod level;
 pub mod processor;
 pub mod ring;
 pub mod shared;

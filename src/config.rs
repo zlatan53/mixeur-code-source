@@ -68,6 +68,12 @@ pub struct AppConfig {
     /// Égaliseur par application.
     #[serde(default)]
     pub app_rules: Vec<crate::appeq::AppRule>,
+    /// La musique qui baisse quand quelqu'un parle.
+    #[serde(default)]
+    pub duck: crate::appvol::DuckConfig,
+    /// Garder un signe à l'écran tant que le micro est coupé.
+    #[serde(default = "yes")]
+    pub mic_badge: bool,
     /// Langue choisie ("fr", "en"…) ; absente = celle de Windows.
     #[serde(default)]
     pub lang: Option<String>,
@@ -105,6 +111,8 @@ pub struct StudioConfig {
     pub share_apps: Vec<String>,
     /// Raccourci global "Tout arrêter".
     pub stop_hotkey: Option<Hotkey>,
+    /// Raccourci global "Couper le micro".
+    pub mic_hotkey: Option<Hotkey>,
 }
 
 impl Default for StudioConfig {
@@ -117,6 +125,7 @@ impl Default for StudioConfig {
             share_mode: 1,
             share_apps: Vec::new(),
             stop_hotkey: None,
+            mic_hotkey: None,
         }
     }
 }

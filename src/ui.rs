@@ -21,10 +21,12 @@ use egui_phosphor::regular as icon;
 use crate::lang::{self, LANGS, tr};
 use crate::trf;
 use crate::appeq::{AppEq, AppRule, AppState, Output};
+use crate::appvol::{AppVolume, AppVolumes, DuckConfig};
 use crate::config::{self, AppConfig, ChannelConfig, ChannelKind};
 use crate::dsp::biquad::{BandSettings, Coeffs, FilterKind};
 use crate::dsp::params::{BUS_LABELS, NB_BANDS, NB_BUSES, StripParams, default_bands};
 use crate::engine::{self, ChannelSpec, DeviceInfo, DeviceList, Engine};
+use crate::micmute::MicSwitch;
 use crate::motion::{self, mix};
 use crate::presets;
 use crate::startup;
@@ -1282,6 +1284,13 @@ pub struct MixerApp {
     /// Égaliseur par application.
     app_rules: Vec<AppRule>,
     app_eq: AppEq,
+    /// Volume par application, et la musique qui baisse quand on parle.
+    volumes: AppVolumes,
+    duck: DuckConfig,
+    /// Couper le micro d'une touche (partagé avec le fil des raccourcis).
+    mic: MicSwitch,
+    mic_seen: u32,
+    mic_badge: bool,
     // Mises à jour.
     auto_update: bool,
     /// Partagé avec le fil qui vérifie et rappelle, même fenêtre cachée.
@@ -1316,7 +1325,10 @@ impl MixerApp {
             loaded.as_ref().map_or((false, false, 0.0), |c| {
                 (c.advanced_routing, c.monitor_on, c.monitor_db)
             });
-        let studio = Studio::new(&studio_cfg, &cc.egui_ctx);
+        let mic_badge = loaded.as_ref().is_none_or(|c| c.mic_badge);
+        let mic = MicSwitch::new(mic_badge);
+        let duck = loaded.as_ref().map(|c| c.duck.clone()).unwrap_or_default();
+        let studio = Studio::new(&studio_cfg, &cc.egui_ctx, mic.clone());
         // La fenêtre Windows de Mixeur : l'icône la cache et la réaffiche directement.
         let hwnd = {
             use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -1400,6 +1412,11 @@ impl MixerApp {
             show_welcome: std::env::args().any(|a| a == "--welcome"),
             app_eq: AppEq::start(app_rules.clone()),
             app_rules,
+            volumes: AppVolumes::start(duck.clone()),
+            duck,
+            mic,
+            mic_seen: 0,
+            mic_badge,
             auto_update,
             watch,
             update: UpdateUi::Idle,
@@ -1441,6 +1458,9 @@ impl MixerApp {
         }
         if matches!(self.sel, Sel::System(i) if i >= self.system.len()) {
             self.sel = Sel::Bus(0);
+        }
+        if !self.system.iter().any(|s| s.capture) {
+            self.mic.clear();
         }
     }
 
@@ -1493,6 +1513,8 @@ impl MixerApp {
             last_update_check: self.watch.last_check.load(Ordering::Relaxed),
             update_remind_at: self.watch.remind_at.load(Ordering::Relaxed),
             app_rules: self.app_rules.clone(),
+            duck: self.duck.clone(),
+            mic_badge: self.mic_badge,
             lang: self.lang.clone(),
         }
     }
@@ -1813,6 +1835,165 @@ impl MixerApp {
         self.system_msg = None;
         self.engine = None; // libère les périphériques avant le redémarrage du service audio
         self.system_job = Some(std::thread::spawn(move || system::run_elevated(&args)));
+    }
+
+    /// Un curseur par appli, et la musique qui baisse quand quelqu'un parle.
+    fn volumes_card(&mut self, ui: &mut Ui) {
+        let apps = self.volumes.apps();
+        Frame::new()
+            .fill(SURFACE)
+            .stroke(Stroke::new(1.0, BORDER))
+            .corner_radius(10)
+            .inner_margin(Margin::same(16))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icon::SPEAKER_HIGH).size(16.0).color(accent()));
+                    ui.label(
+                        RichText::new(tr("Volume par application"))
+                            .font(semibold(15.0))
+                            .color(TEXT),
+                    );
+                });
+                ui.add_space(14.0);
+                if apps.is_empty() {
+                    ui.label(
+                        RichText::new(tr("lance une appli qui joue du son, elle apparaîtra ici"))
+                            .size(12.5)
+                            .color(TEXT_FAINT),
+                    );
+                }
+                let gap = 28.0;
+                let cols = ((ui.available_width() + gap) / (270.0 + gap)).floor().max(1.0);
+                let w = ((ui.available_width() + gap) / cols - gap).floor();
+                for row in apps.chunks(cols as usize) {
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = gap;
+                        for a in row {
+                            ui.push_id(&a.exe, |ui| self.app_volume(ui, a, w));
+                        }
+                    });
+                    ui.add_space(8.0);
+                }
+                ui.add_space(6.0);
+                let y = ui.cursor().top();
+                ui.painter()
+                    .hline(ui.max_rect().x_range(), y, Stroke::new(1.0, BORDER));
+                ui.add_space(14.0);
+                self.duck_settings(ui, &apps);
+            });
+        ui.ctx().request_repaint_after(Duration::from_millis(500));
+    }
+
+    fn app_volume(&self, ui: &mut Ui, a: &AppVolume, w: f32) {
+        ui.horizontal(|ui| {
+            ui.set_width(w);
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let (ic, tip) = if a.muted {
+                (icon::SPEAKER_SIMPLE_SLASH, tr("Réactiver le son"))
+            } else {
+                (icon::SPEAKER_SIMPLE_HIGH, tr("Couper le son"))
+            };
+            if widgets::icon_button(ui, ic, a.muted, tip).clicked() {
+                self.volumes.set_muted(&a.exe, !a.muted);
+            }
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let mut v = a.volume;
+                let r = widgets::slider(
+                    ui,
+                    &crate::loopback::app_name(&a.exe),
+                    &mut v,
+                    0.0..=1.0,
+                    1.0,
+                    |x| {
+                        if a.muted {
+                            tr("coupé").into()
+                        } else {
+                            format!("{:.0} %", x * 100.0)
+                        }
+                    },
+                );
+                if r.changed() {
+                    self.volumes.set_volume(&a.exe, v);
+                }
+            });
+        });
+    }
+
+    fn duck_settings(&mut self, ui: &mut Ui, apps: &[AppVolume]) {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(ui.available_width() - 60.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(
+                    RichText::new(tr("Baisser la musique quand quelqu'un parle"))
+                        .font(semibold(14.0))
+                        .color(TEXT),
+                );
+                let (text, color) = if self.duck.on && self.volumes.ducking() {
+                    (tr("Quelqu'un parle : la musique est baissée"), accent())
+                } else {
+                    (tr("Elle remonte toute seule juste après"), TEXT_MUTED)
+                };
+                ui.label(RichText::new(text).size(12.0).color(color));
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                widgets::switch(ui, &mut self.duck.on);
+            });
+        });
+        if !self.duck.on {
+            return;
+        }
+        // Les applis ouvertes, plus celles déjà choisies (même fermées).
+        let mut names: Vec<String> = apps.iter().map(|a| a.exe.clone()).collect();
+        for e in self.duck.voice.iter().chain(&self.duck.music) {
+            if !names.iter().any(|n| n.eq_ignore_ascii_case(e)) {
+                names.push(e.clone());
+            }
+        }
+        ui.add_space(12.0);
+        for (voice, label) in [(true, tr("Quand ça parle sur")), (false, tr("Baisser"))] {
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    vec2(150.0, 28.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        ui.set_min_width(150.0);
+                        ui.label(RichText::new(label).size(12.5).color(TEXT_MUTED));
+                    },
+                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                    for exe in &names {
+                        let on = if voice {
+                            self.duck.is_voice(exe)
+                        } else {
+                            self.duck.is_music(exe)
+                        };
+                        let r = ui.push_id((voice, exe), |ui| {
+                            widgets::chip(ui, &crate::loopback::app_name(exe), on)
+                        });
+                        if r.inner.clicked() {
+                            self.duck.toggle(exe, voice);
+                        }
+                    }
+                });
+            });
+            ui.add_space(6.0);
+        }
+        ui.add_space(4.0);
+        ui.vertical(|ui| {
+            ui.set_width(380.0);
+            widgets::slider(
+                ui,
+                tr("Volume gardé pendant ce temps"),
+                &mut self.duck.low,
+                0.0..=0.9,
+                0.25,
+                |x| format!("{:.0} %", x * 100.0),
+            );
+        });
     }
 
     /// Les règles "appli → préréglage".
@@ -2607,7 +2788,8 @@ impl MixerApp {
         self.show_settings = open;
     }
 
-    fn notices(&mut self, ui: &mut Ui) {
+    /// La DLL chargée par Windows est plus ancienne que celle de ce Mixeur.
+    fn apo_update_notice(&mut self, ui: &mut Ui) {
         if self.update_available
             && let Some(s) = self.system.first()
         {
@@ -2637,6 +2819,10 @@ impl MixerApp {
             }
             ui.add_space(10.0);
         }
+    }
+
+    fn notices(&mut self, ui: &mut Ui) {
+        self.apo_update_notice(ui);
         if let Some(e) = &self.engine {
             for err in e
                 .status
@@ -2987,6 +3173,12 @@ impl eframe::App for MixerApp {
                 t.hide_quietly();
             }
         }
+        // La touche "couper le micro" a servi : avant `sync`, qui renvoie notre état à l'APO.
+        if let Some(muted) = self.mic.changed(&mut self.mic_seen) {
+            for s in self.system.iter_mut().filter(|s| s.capture) {
+                s.ch.muted = muted;
+            }
+        }
         for s in &mut self.system {
             s.sync(dt, self.app_eq.is_active(&s.guid));
         }
@@ -2996,6 +3188,8 @@ impl eframe::App for MixerApp {
                 .set_outputs(self.system.iter().filter_map(SysStrip::output).collect());
         }
         self.app_eq.set_rules(&self.app_rules);
+        self.volumes.set_duck(&self.duck);
+        self.mic.set_badge(self.mic_badge);
         let mic_guid = self
             .system
             .iter()
@@ -3048,6 +3242,17 @@ impl eframe::App for MixerApp {
             .show(ui, |ui| motion::page(ui, "page", self.page, |ui| {
                 self.update_banner(ui);
                 let mut open_system = false;
+                if self.page == 1 {
+                    self.apo_update_notice(ui);
+                }
+                // Le micro que Windows donne aux applis, s'il échappe à Mixeur.
+                let other_mic = self
+                    .devices
+                    .default_input
+                    .as_ref()
+                    .filter(|id| !self.system.iter().any(|s| s.capture && id.ends_with(&s.guid)))
+                    .and_then(|id| self.devices.inputs.iter().find(|d| &d.id == id))
+                    .map(|d| d.name.clone());
                 let mic = self.system.iter_mut().find(|s| s.capture);
                 match self.page {
                     1 => {
@@ -3066,6 +3271,9 @@ impl eframe::App for MixerApp {
                                 vad: m.vad,
                                 linked: m.link.is_some(),
                                 outdated: m.outdated,
+                                muted: &mut m.ch.muted,
+                                badge: &mut self.mic_badge,
+                                other_mic,
                                 monitor_on: &mut self.monitor_on,
                                 monitor_db: &mut self.monitor_db,
                                 monitor_out,
@@ -3129,8 +3337,10 @@ impl eframe::App for MixerApp {
                             tune_on: true,
                             reverb_on: true,
                             noise_on: true,
+                            level_on: true,
                             ..Default::default()
                         };
+                        let mut muted = false;
                         ScrollArea::vertical().id_salt("micro").show(ui, |ui| {
                             let ctx = MicCtx {
                                 name: "Réseau de microphones",
@@ -3139,6 +3349,9 @@ impl eframe::App for MixerApp {
                                 vad: 0.95,
                                 linked: true,
                                 outdated: false,
+                                muted: &mut muted,
+                                badge: &mut self.mic_badge,
+                                other_mic: None,
                                 monitor_on: &mut self.monitor_on,
                                 monitor_db: &mut self.monitor_db,
                                 monitor_out: tr("Casque").into(),
@@ -3158,6 +3371,8 @@ impl eframe::App for MixerApp {
                 ScrollArea::vertical().id_salt("main").show(ui, |ui| {
                     self.notices(ui);
                     self.console(ui);
+                    ui.add_space(20.0);
+                    self.volumes_card(ui);
                     ui.add_space(20.0);
                     let adv = self.advanced_routing;
                     let target = match self.sel {
@@ -3188,6 +3403,10 @@ impl eframe::App for MixerApp {
         self.settings_window(ui.ctx());
         self.welcome_window(ui.ctx());
         self.update_popup(ui.ctx());
+        // Micro coupé ou rouvert depuis un bouton : le signe à l'écran suit.
+        if let Some(s) = self.system.iter().find(|s| s.capture) {
+            self.mic.follow(s.ch.muted, self.mic_seen);
+        }
 
         // Moteur de routage : lancé, changé ou coupé selon ce qui en a besoin.
         let wanted = self.wanted_engine();
