@@ -56,8 +56,14 @@ fn main() {
         ));
         std::process::exit(1);
     }
+    let mut wizard = Command::new(dir.join("mixeur.exe"));
+    wizard.arg("--setup");
+    // Lancé par Mixeur lui-même pour se mettre à jour : pas de questions.
+    if args.iter().any(|a| a == "--update") {
+        wizard.arg("--update");
+    }
     if test_target.is_none()
-        && let Err(e) = Command::new(dir.join("mixeur.exe")).arg("--setup").spawn()
+        && let Err(e) = wizard.spawn()
     {
         error(&format!(
             "Impossible de lancer l'assistant d'installation :\n{e}"

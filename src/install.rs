@@ -137,6 +137,15 @@ fn finish(opts: Options) -> i32 {
     if res.is_ok() && auto.is_ok() { 0 } else { 1 }
 }
 
+/// Les options de l'installation en place (pour une mise à jour sans rien redemander).
+pub fn current_options() -> Options {
+    Options {
+        desktop: desktop_shortcut().is_some_and(|p| p.exists()),
+        start_menu: start_menu_shortcut().is_some_and(|p| p.exists()),
+        autostart: startup::is_enabled(),
+    }
+}
+
 /// Le dossier où Mixeur est déjà installé, s'il l'est.
 pub fn existing_install() -> Option<PathBuf> {
     RegKey::predef(HKEY_CURRENT_USER)

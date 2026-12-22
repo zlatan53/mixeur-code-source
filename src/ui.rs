@@ -27,6 +27,7 @@ use crate::studio::{MicCtx, Studio};
 use crate::system;
 use crate::theme::{self, *};
 use crate::tray::Tray;
+use crate::update;
 use crate::widgets::{self, METER_MIN_DB, format_freq, section_label};
 use mixeur_dsp::shared::{ApoSettings, SharedBlock};
 use mixeur_dsp::voice::VoiceSettings;
@@ -62,6 +63,25 @@ enum EngineMode {
     },
     /// Routage avancé : toutes les entrées et sorties de la console.
     Console,
+}
+
+/// Où en est la mise à jour.
+enum UpdateUi {
+    Idle,
+    /// Vérification en cours (`true` = demandée à la main : on affiche le résultat).
+    Checking(
+        std::thread::JoinHandle<Result<Option<update::Release>, String>>,
+        bool,
+    ),
+    UpToDate,
+    Available(update::Release),
+    Downloading(
+        std::thread::JoinHandle<Result<std::path::PathBuf, String>>,
+        update::Release,
+    ),
+    /// L'installateur est lancé : il va fermer ce Mixeur et relancer le nouveau.
+    Installing,
+    Failed(String),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1077,6 +1097,13 @@ pub struct MixerApp {
     accent: [u8; 3],
     /// Premier lancement après l'installateur (`--welcome`).
     show_welcome: bool,
+    // Mises à jour.
+    auto_update: bool,
+    /// Partagé avec le fil qui vérifie et rappelle, même fenêtre cachée.
+    watch: Arc<update::Watch>,
+    update: UpdateUi,
+    /// La fenêtre "Mise à jour disponible" (bouton de la barre, rappel, notification cliquée).
+    show_update_popup: bool,
     /// Lancé avec --minimized : on recache la fenêtre qu'eframe montre après la 1re image.
     start_hidden: bool,
 }
@@ -1092,6 +1119,13 @@ impl MixerApp {
             .map(|c| c.studio.clone())
             .unwrap_or_default();
         let close_to_tray = loaded.as_ref().is_none_or(|c| c.close_to_tray);
+        let watch = Arc::new(update::Watch::default());
+        let auto_update = loaded.as_ref().is_none_or(|c| c.auto_update);
+        if let Some(c) = &loaded {
+            watch.last_check.store(c.last_update_check, Ordering::Relaxed);
+            watch.remind_at.store(c.update_remind_at, Ordering::Relaxed);
+        }
+        watch.auto.store(auto_update, Ordering::Relaxed);
         let (advanced_routing, monitor_on, monitor_db) =
             loaded.as_ref().map_or((false, false, 0.0), |c| {
                 (c.advanced_routing, c.monitor_on, c.monitor_db)
@@ -1106,6 +1140,19 @@ impl MixerApp {
             })
         };
         let tray = hwnd.and_then(|h| Tray::start(h, studio.player(), theme::accent_rgb()));
+        if let Some(h) = hwnd {
+            crate::titlebar::install(h);
+        }
+        // Le fil des mises à jour : fenêtre ouverte, c'est l'interface qui affiche le rappel
+        // (sa propre fenêtre) ; cachée ou réduite, c'est une notification Windows.
+        let notifier = tray.as_ref().map(Tray::notifier);
+        update::spawn_watcher(watch.clone(), move |version| match &notifier {
+            Some(n) if !n.main_visible() => {
+                n.notify_update(version);
+                true
+            }
+            _ => false,
+        });
         let (inputs, buses, latency_ms) = match loaded {
             Some(cfg) => (
                 cfg.inputs.iter().map(Channel::from_config).collect(),
@@ -1159,6 +1206,10 @@ impl MixerApp {
             settings_error: None,
             accent: theme::accent_rgb(),
             show_welcome: std::env::args().any(|a| a == "--welcome"),
+            auto_update,
+            watch,
+            update: UpdateUi::Idle,
+            show_update_popup: false,
             start_hidden: std::env::args().any(|a| a == startup::MINIMIZED_ARG),
         };
         // (Debug : MIXEUR_PAGE=6 ouvre les Réglages, pour les captures d'écran.)
@@ -1240,6 +1291,9 @@ impl MixerApp {
             monitor_on: self.monitor_on,
             monitor_db: self.monitor_db,
             accent: (self.accent != theme::PALETTE[0].1).then_some(self.accent),
+            auto_update: self.auto_update,
+            last_update_check: self.watch.last_check.load(Ordering::Relaxed),
+            update_remind_at: self.watch.remind_at.load(Ordering::Relaxed),
         }
     }
 
@@ -1292,7 +1346,11 @@ impl MixerApp {
         self.monitor_out.sync_params();
     }
 
+    /// La barre du haut, qui sert aussi de barre de titre (comme Discord) : on peut la saisir
+    /// pour déplacer la fenêtre, sauf sur les onglets et les boutons.
     fn top_bar(&mut self, ui: &mut Ui) {
+        let custom = crate::titlebar::active();
+        let mut clickable: Vec<Rect> = Vec::new();
         ui.horizontal_centered(|ui| {
             ui.label(
                 RichText::new(icon::SLIDERS_HORIZONTAL)
@@ -1301,36 +1359,82 @@ impl MixerApp {
             );
             ui.label(RichText::new("Mixeur").font(semibold(16.0)).color(TEXT));
             ui.add_space(22.0);
-            widgets::tabs(
-                ui,
-                &mut self.page,
-                &[
-                    (icon::FADERS, "Console"),
-                    (icon::MICROPHONE_STAGE, "Micro"),
-                    (icon::SQUARES_FOUR, "Soundboard"),
-                ],
-            );
+            let tabs = ui.scope(|ui| {
+                widgets::tabs(
+                    ui,
+                    &mut self.page,
+                    &[
+                        (icon::FADERS, "Console"),
+                        (icon::MICROPHONE_STAGE, "Micro"),
+                        (icon::SQUARES_FOUR, "Soundboard"),
+                    ],
+                )
+            });
+            clickable.push(tabs.response.rect);
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::icon_button(ui, icon::GEAR_SIX, self.show_settings, "Réglages")
-                    .clicked()
-                {
+                if custom {
+                    let h = ui.available_height();
+                    let gap = ui.spacing().item_spacing.x;
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for kind in [Caption::Close, Caption::Maximize, Caption::Minimize] {
+                        let resp = caption_button(ui, kind, h);
+                        clickable.push(resp.rect);
+                        if resp.clicked() {
+                            match kind {
+                                Caption::Close => {
+                                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
+                                }
+                                Caption::Maximize => crate::titlebar::toggle_maximize(),
+                                Caption::Minimize => crate::titlebar::minimize(),
+                            }
+                        }
+                    }
+                    ui.spacing_mut().item_spacing.x = gap;
+                    ui.add_space(10.0);
+                    if let Some(r) = self.update_button(ui) {
+                        clickable.push(r);
+                        ui.add_space(10.0);
+                    }
+                } else if let Some(r) = self.update_button(ui) {
+                    clickable.push(r);
+                }
+                let gear = widgets::icon_button(ui, icon::GEAR_SIX, self.show_settings, "Réglages");
+                clickable.push(gear.rect);
+                if gear.clicked() {
                     self.show_settings = !self.show_settings;
                     self.autostart = startup::is_enabled();
                 }
-                if widgets::icon_button(
+                let win = widgets::icon_button(
                     ui,
                     icon::WINDOWS_LOGO,
                     self.show_system,
                     "Intégration Windows (APO)",
-                )
-                .clicked()
-                {
+                );
+                clickable.push(win.rect);
+                if win.clicked() {
                     self.show_system = !self.show_system;
                     self.endpoints = system::list_endpoints();
                 }
             });
         });
+        if custom {
+            // Pour Windows : la barre (déplaçable) et ses zones cliquables, en pixels.
+            let ppp = ui.ctx().pixels_per_point();
+            let px = |r: Rect| {
+                [
+                    (r.min.x * ppp).floor() as i32,
+                    (r.min.y * ppp).floor() as i32,
+                    (r.max.x * ppp).ceil() as i32,
+                    (r.max.y * ppp).ceil() as i32,
+                ]
+            };
+            let bar = ui.max_rect();
+            crate::titlebar::set_zones(
+                (bar.max.y * ppp).round() as i32,
+                clickable.into_iter().map(px).collect(),
+            );
+        }
     }
 
     fn status_bar(&self, ui: &mut Ui) {
@@ -1394,6 +1498,8 @@ impl MixerApp {
         let mut action: Option<Vec<String>> = None;
 
         egui::Window::new(RichText::new("Intégration Windows").font(semibold(15.0)))
+            // Jamais par-dessus la barre du haut : elle sert à déplacer la fenêtre.
+            .constrain_to(ctx.content_rect().with_min_y(56.0))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1507,6 +1613,305 @@ impl MixerApp {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         self.show_system = open;
+    }
+
+    /// Lance une vérification en arrière-plan (`manual` : on affichera "à jour" ou l'erreur).
+    fn start_update_check(&mut self, manual: bool) {
+        if matches!(
+            self.update,
+            UpdateUi::Checking(..) | UpdateUi::Downloading(..) | UpdateUi::Installing
+        ) {
+            return;
+        }
+        self.update = UpdateUi::Checking(std::thread::spawn(update::check), manual);
+    }
+
+    fn start_download(&mut self, r: update::Release) {
+        let rel = r.clone();
+        self.update = UpdateUi::Downloading(std::thread::spawn(move || update::download(&rel)), r);
+    }
+
+    /// Fait avancer la vérification / le téléchargement, et les rappels (à chaque image).
+    fn poll_update(&mut self, ctx: &egui::Context) {
+        let state = std::mem::replace(&mut self.update, UpdateUi::Idle);
+        self.update = match state {
+            UpdateUi::Checking(job, manual) if job.is_finished() => {
+                match job.join().unwrap_or_else(|_| Err("erreur interne".into())) {
+                    Ok(found) => {
+                        self.watch
+                            .last_check
+                            .store(update::now_secs(), Ordering::Relaxed);
+                        match found {
+                            Some(r) => {
+                                self.watch.set_found(Some(r.clone()));
+                                UpdateUi::Available(r)
+                            }
+                            None if manual => UpdateUi::UpToDate,
+                            None => UpdateUi::Idle,
+                        }
+                    }
+                    Err(_) if !manual => UpdateUi::Idle,
+                    Err(e) => UpdateUi::Failed(e),
+                }
+            }
+            UpdateUi::Downloading(job, _) if job.is_finished() => {
+                match job.join().unwrap_or_else(|_| Err("erreur interne".into())) {
+                    Ok(path) => match update::launch(&path) {
+                        Ok(()) => {
+                            // Sauvegarde maintenant : l'installateur va fermer ce Mixeur.
+                            self.save_all();
+                            UpdateUi::Installing
+                        }
+                        Err(e) => UpdateUi::Failed(e),
+                    },
+                    Err(e) => UpdateUi::Failed(e),
+                }
+            }
+            // Le fil de surveillance a trouvé une version (vérification automatique).
+            s @ (UpdateUi::Idle | UpdateUi::UpToDate) => match self.watch.found() {
+                Some(r) => UpdateUi::Available(r),
+                None => s,
+            },
+            other => other,
+        };
+        if matches!(
+            self.update,
+            UpdateUi::Checking(..) | UpdateUi::Downloading(..)
+        ) {
+            ctx.request_repaint_after(Duration::from_millis(200));
+        }
+        self.watch.auto.store(self.auto_update, Ordering::Relaxed);
+
+        // Rappels : clic sur la notification Windows, ou l'heure du rappel est venue.
+        let clicked = self.tray.as_ref().is_some_and(|t| t.take_update_click());
+        if let UpdateUi::Available(_) = self.update {
+            let visible = self.tray.as_ref().is_none_or(|t| t.main_visible());
+            if clicked || (visible && !self.show_update_popup && self.watch.take_reminder()) {
+                self.show_update_popup = true;
+            }
+        } else {
+            self.show_update_popup = false;
+        }
+        // Le fil peut trouver une version à tout moment : on repasse de temps en temps.
+        ctx.request_repaint_after(Duration::from_secs(30));
+    }
+
+    /// Bouton de mise à jour de la barre de titre (à gauche des boutons de Windows).
+    fn update_button(&mut self, ui: &mut Ui) -> Option<Rect> {
+        let (busy, tip) = match &self.update {
+            UpdateUi::Available(r) => (false, format!("Mixeur {} est disponible : clique pour l'installer", r.version)),
+            UpdateUi::Downloading(_, r) => (true, format!("Téléchargement de Mixeur {}…", r.version)),
+            UpdateUi::Installing => (true, "Installation de la mise à jour…".to_string()),
+            _ => return None,
+        };
+        let (rect, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
+        let resp = resp.on_hover_text(tip).on_hover_cursor(CursorIcon::PointingHand);
+        let p = ui.painter();
+        let a = accent();
+        let fill = if resp.hovered() { a.gamma_multiply(0.30) } else { a.gamma_multiply(0.16) };
+        p.rect(rect, RADIUS, fill, Stroke::new(1.0, a.gamma_multiply(0.55)), StrokeKind::Inside);
+        if busy {
+            egui::Spinner::new()
+                .size(16.0)
+                .color(a)
+                .paint_at(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)));
+        } else {
+            p.text(rect.center(), Align2::CENTER_CENTER, icon::DOWNLOAD_SIMPLE, body(18.0), a);
+            // Petite pastille, comme une notification.
+            let dot = rect.right_top() + vec2(-5.0, 5.0);
+            p.circle_filled(dot, 4.5, SURFACE);
+            p.circle_filled(dot, 3.0, a);
+        }
+        if resp.clicked() && !busy {
+            self.show_update_popup = true;
+        }
+        Some(rect)
+    }
+
+    /// Fenêtre "Mise à jour disponible".
+    fn update_popup(&mut self, ctx: &egui::Context) {
+        if !self.show_update_popup {
+            return;
+        }
+        let UpdateUi::Available(r) = &self.update else {
+            self.show_update_popup = false;
+            return;
+        };
+        let r = r.clone();
+        let mut install = false;
+        let mut later = false;
+        let resp = egui::Modal::new(egui::Id::NULL.with("update-popup"))
+            .frame(
+                Frame::window(&ctx.global_style())
+                    .fill(SURFACE_2)
+                    .inner_margin(Margin::same(24)),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(440.0);
+                ui.horizontal(|ui| {
+                    let (c, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
+                    ui.painter()
+                        .circle_filled(c.center(), 22.0, accent().gamma_multiply(0.18));
+                    ui.painter().text(
+                        c.center(),
+                        Align2::CENTER_CENTER,
+                        icon::DOWNLOAD_SIMPLE,
+                        body(22.0),
+                        accent(),
+                    );
+                    ui.add_space(4.0);
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new("Mise à jour disponible")
+                                .font(semibold(18.0))
+                                .color(TEXT),
+                        );
+                        ui.label(
+                            RichText::new(format!(
+                                "Mixeur {} est prêt. Tu as la version {}.",
+                                r.version,
+                                update::current_version()
+                            ))
+                            .color(TEXT_MUTED),
+                        );
+                    });
+                });
+                if !r.notes.is_empty() {
+                    ui.add_space(16.0);
+                    Frame::new()
+                        .fill(SURFACE)
+                        .stroke(Stroke::new(1.0, BORDER))
+                        .corner_radius(8)
+                        .inner_margin(Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new("Nouveautés")
+                                    .font(semibold(12.5))
+                                    .color(TEXT_MUTED),
+                            );
+                            ui.add_space(4.0);
+                            ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
+                                ui.label(RichText::new(&r.notes).size(13.0).color(TEXT));
+                            });
+                        });
+                }
+                ui.add_space(14.0);
+                ui.label(
+                    RichText::new(
+                        "Tes réglages sont gardés. Mixeur se ferme quelques secondes puis se relance tout seul.",
+                    )
+                    .size(12.5)
+                    .color(TEXT_FAINT),
+                );
+                ui.add_space(18.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::primary_button(ui, icon::DOWNLOAD_SIMPLE, "Mettre à jour", true)
+                        .clicked()
+                    {
+                        install = true;
+                    }
+                    ui.add_space(6.0);
+                    if widgets::primary_button(ui, icon::CLOCK, "Plus tard", false)
+                        .on_hover_text("On te le rappellera dans 4 heures")
+                        .clicked()
+                    {
+                        later = true;
+                    }
+                });
+            });
+        if resp.should_close() {
+            later = true;
+        }
+        if install {
+            self.show_update_popup = false;
+            self.start_download(r);
+        } else if later {
+            self.show_update_popup = false;
+            self.watch.remind_at.store(
+                update::now_secs() + update::remind_every(),
+                Ordering::Relaxed,
+            );
+        }
+    }
+
+    /// Bandeau d'avancement (téléchargement, installation, erreur) en haut des pages.
+    fn update_banner(&mut self, ui: &mut Ui) {
+        let (ic, color, text) = match &self.update {
+            UpdateUi::Downloading(_, r) => (
+                icon::DOWNLOAD_SIMPLE,
+                accent(),
+                format!("Téléchargement de Mixeur {} et vérification de sa signature…", r.version),
+            ),
+            UpdateUi::Installing => (
+                icon::ARROW_CIRCLE_UP,
+                accent(),
+                "Installation de la mise à jour : Mixeur va se fermer puis se relancer tout seul.".into(),
+            ),
+            UpdateUi::Failed(e) => (
+                icon::WARNING_CIRCLE,
+                DANGER,
+                format!("Mise à jour impossible : {e}"),
+            ),
+            _ => return,
+        };
+        widgets::notice(ui, ic, color, &text);
+        ui.add_space(12.0);
+    }
+
+    /// Section "Mises à jour" des Réglages.
+    fn update_settings(&mut self, ui: &mut Ui) {
+        section_label(ui, "Mises à jour");
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(format!("Version {}", update::current_version()))
+                    .font(semibold(13.5))
+                    .color(TEXT),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let busy = matches!(
+                    self.update,
+                    UpdateUi::Checking(..) | UpdateUi::Downloading(..)
+                );
+                if ui
+                    .add_enabled_ui(!busy, |ui| {
+                        widgets::primary_button(
+                            ui,
+                            icon::ARROWS_CLOCKWISE,
+                            "Vérifier maintenant",
+                            false,
+                        )
+                    })
+                    .inner
+                    .clicked()
+                {
+                    self.start_update_check(true);
+                }
+                if busy {
+                    ui.spinner();
+                }
+            });
+        });
+        let status = match &self.update {
+            UpdateUi::UpToDate => Some(("Tu as la dernière version.".to_string(), TEXT_MUTED)),
+            UpdateUi::Available(r) => Some((
+                format!("La version {} est disponible (bouton en haut à droite).", r.version),
+                accent(),
+            )),
+            UpdateUi::Failed(e) => Some((e.clone(), DANGER)),
+            _ => None,
+        };
+        if let Some((t, c)) = status {
+            ui.label(RichText::new(t).size(12.5).color(c));
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            widgets::switch(ui, &mut self.auto_update);
+            ui.label(
+                RichText::new("Vérifier automatiquement (au lancement, puis toutes les 6 heures)").color(TEXT),
+            );
+        });
     }
 
     fn save_all(&mut self) {
@@ -1658,6 +2063,8 @@ impl MixerApp {
         }
         let mut open = true;
         egui::Window::new(RichText::new("Réglages").font(semibold(15.0)))
+            // Jamais par-dessus la barre du haut : elle sert à déplacer la fenêtre.
+            .constrain_to(ctx.content_rect().with_min_y(56.0))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1756,6 +2163,8 @@ impl MixerApp {
                         "L'icône de notification n'a pas pu être créée : la croix quitte Mixeur.",
                     );
                 }
+                ui.add_space(16.0);
+                self.update_settings(ui);
                 ui.add_space(16.0);
                 let r = widgets::slider(
                     ui,
@@ -2072,10 +2481,72 @@ fn strip_divider(ui: &mut Ui) {
     );
 }
 
+/// Les trois boutons de fenêtre, dessinés comme ceux de Windows 11.
+#[derive(Clone, Copy, PartialEq)]
+enum Caption {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+fn caption_button(ui: &mut Ui, kind: Caption, height: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(46.0, height), Sense::click());
+    let tip = match kind {
+        Caption::Minimize => "Réduire",
+        Caption::Maximize if crate::titlebar::is_maximized() => "Restaurer",
+        Caption::Maximize => "Agrandir",
+        Caption::Close => "Fermer",
+    };
+    let resp = resp.on_hover_text(tip);
+    let p = ui.painter();
+    let hot = resp.hovered() || resp.is_pointer_button_down_on();
+    let mut fg = TEXT_MUTED;
+    if hot {
+        let fill = match kind {
+            Caption::Close if resp.is_pointer_button_down_on() => Color32::from_rgb(0x94, 0x1f, 0x15),
+            Caption::Close => Color32::from_rgb(0xc4, 0x2b, 0x1c),
+            _ if resp.is_pointer_button_down_on() => BORDER_STRONG,
+            _ => SURFACE_3,
+        };
+        p.rect_filled(rect, 0.0, fill);
+        fg = if kind == Caption::Close { Color32::WHITE } else { TEXT };
+    }
+    // Glyphes de 10 px, alignés sur les pixels pour rester nets.
+    let ppp = ui.ctx().pixels_per_point();
+    let snap = |v: f32| (v * ppp).round() / ppp + 0.5 / ppp;
+    let c = pos2(snap(rect.center().x), snap(rect.center().y));
+    let s = Stroke::new(1.0, fg);
+    let h = 5.0;
+    match kind {
+        Caption::Minimize => {
+            p.line_segment([c + vec2(-h, 0.0), c + vec2(h, 0.0)], s);
+        }
+        Caption::Maximize if crate::titlebar::is_maximized() => {
+            // Restaurer : deux carrés qui se chevauchent.
+            let front = Rect::from_min_size(c + vec2(-h, -h + 2.0), vec2(8.0, 8.0));
+            p.rect_stroke(front, 1.0, s, StrokeKind::Middle);
+            p.line(
+                vec![c + vec2(-h + 2.0, -h), c + vec2(h, -h), c + vec2(h, h - 2.0)],
+                s,
+            );
+        }
+        Caption::Maximize => {
+            let r = Rect::from_center_size(c, vec2(2.0 * h, 2.0 * h));
+            p.rect_stroke(r, 1.0, s, StrokeKind::Middle);
+        }
+        Caption::Close => {
+            p.line_segment([c + vec2(-h, -h), c + vec2(h, h)], s);
+            p.line_segment([c + vec2(-h, h), c + vec2(h, -h)], s);
+        }
+    }
+    resp
+}
+
 impl eframe::App for MixerApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         self.handle_close(ui.ctx());
+        self.poll_update(ui.ctx());
         if self.start_hidden && ui.ctx().cumulative_frame_nr() >= 1 {
             self.start_hidden = false;
             if let Some(t) = &self.tray {
@@ -2106,7 +2577,12 @@ impl eframe::App for MixerApp {
             .frame(
                 Frame::new()
                     .fill(SURFACE)
-                    .inner_margin(Margin::symmetric(20, 0))
+                    .inner_margin(Margin {
+                        left: 20,
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                    })
                     .stroke(Stroke::new(1.0, BORDER)),
             )
             .show(ui, |ui| self.top_bar(ui));
@@ -2129,6 +2605,7 @@ impl eframe::App for MixerApp {
                     .inner_margin(Margin::symmetric(22, 18)),
             )
             .show(ui, |ui| {
+                self.update_banner(ui);
                 let mut open_system = false;
                 let mic = self.system.iter_mut().find(|s| s.capture);
                 match self.page {
@@ -2241,6 +2718,7 @@ impl eframe::App for MixerApp {
         self.system_window(ui.ctx());
         self.settings_window(ui.ctx());
         self.welcome_window(ui.ctx());
+        self.update_popup(ui.ctx());
 
         // Moteur de routage : lancé, changé ou coupé selon ce qui en a besoin.
         let wanted = self.wanted_engine();

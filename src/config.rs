@@ -53,6 +53,15 @@ pub struct AppConfig {
     /// Couleur d'accent choisie (RVB) ; absente = celle par défaut.
     #[serde(default)]
     pub accent: Option<[u8; 3]>,
+    /// Chercher les mises à jour tout seul (au lancement, puis toutes les 6 heures).
+    #[serde(default = "yes")]
+    pub auto_update: bool,
+    /// Dernière vérification (secondes depuis 1970).
+    #[serde(default)]
+    pub last_update_check: u64,
+    /// Pas de rappel de mise à jour avant ce moment ("Plus tard").
+    #[serde(default)]
+    pub update_remind_at: u64,
 }
 
 fn yes() -> bool {

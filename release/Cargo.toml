@@ -1,0 +1,9 @@
+[package]
+name = "mixeur-release"
+version = "0.1.0"
+edition = "2024"
+description = "Outil de publication : clé de signature et signature des installateurs"
+
+[dependencies]
+ed25519-dalek = "2"
+getrandom = "0.3"

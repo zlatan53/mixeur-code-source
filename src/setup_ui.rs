@@ -157,6 +157,8 @@ fn temp_payload_dir() -> Option<PathBuf> {
 // ═══════════════════════════ installation ═══════════════════════════
 
 pub struct SetupApp {
+    /// Mise à jour automatique (`--update`) : aucune question, même dossier et mêmes options.
+    update: bool,
     step: usize,
     dir: String,
     upgrade: bool,
@@ -172,14 +174,15 @@ pub struct SetupApp {
 }
 
 impl SetupApp {
-    pub fn new() -> Self {
+    pub fn new(update: bool) -> Self {
         let existing = install::existing_install();
         let dir = existing
             .clone()
             .or_else(startup::default_install_dir)
             .map(|d| d.display().to_string())
             .unwrap_or_default();
-        SetupApp {
+        let mut app = SetupApp {
+            update,
             // (Debug : MIXEUR_SETUP_STEP=1 ou 2 ouvre une étape, pour les captures d'écran.)
             step: if cfg!(debug_assertions) {
                 std::env::var("MIXEUR_SETUP_STEP")
@@ -200,7 +203,18 @@ impl SetupApp {
             job: None,
             installed: None,
             logo: None,
+        };
+        if update {
+            // On repart de l'installation en place, et on y va directement.
+            let opts = install::current_options();
+            app.desktop = opts.desktop;
+            app.start_menu = opts.start_menu;
+            app.autostart = opts.autostart;
+            app.step = 3;
+            let dir = PathBuf::from(app.dir.trim());
+            app.job = Some(std::thread::spawn(move || install::install_to(&dir, opts)));
         }
+        app
     }
 
     fn close(&self, ctx: &egui::Context) {
@@ -347,7 +361,14 @@ impl SetupApp {
                 ui.vertical_centered(|ui| {
                     ui.spinner();
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Installation en cours…").color(TEXT_MUTED));
+                    ui.label(
+                        RichText::new(if self.update {
+                            "Mise à jour en cours…"
+                        } else {
+                            "Installation en cours…"
+                        })
+                        .color(TEXT_MUTED),
+                    );
                 });
             }
             (None, Some(exe), _) => {
@@ -406,6 +427,14 @@ impl eframe::App for SetupApp {
         }
         if self.job.is_some() || self.picking.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        // Mise à jour réussie : on relance le nouveau Mixeur et on s'en va.
+        if self.update
+            && let Some(exe) = &self.installed
+        {
+            let _ = std::process::Command::new(exe).spawn();
+            self.close(&ctx);
+            return;
         }
 
         egui::Panel::bottom("footer")

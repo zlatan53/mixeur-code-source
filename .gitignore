@@ -1,0 +1,4 @@
+# Fichiers de compilation (recréés par cargo build / build-installer.ps1)
+/target/
+# Installateur fabriqué (il est déposé dans Téléchargements, mais au cas où)
+/MixeurSetup.exe

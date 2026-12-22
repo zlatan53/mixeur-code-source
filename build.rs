@@ -15,12 +15,21 @@ fn main() {
     .expect("écriture de l'icône");
     let rc = out.join("mixeur.rc");
     let ico_path = ico.display().to_string().replace('\\', "\\\\");
+    // La version de Cargo.toml, aussi dans les propriétés du fichier (Windows l'affiche).
+    let version = env!("CARGO_PKG_VERSION");
+    let nums = format!(
+        "{},{},{},0",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR"),
+        env!("CARGO_PKG_VERSION_PATCH")
+    );
     std::fs::write(
         &rc,
         format!(
             "1 ICON \"{ico_path}\"\n\
              1 VERSIONINFO\n\
-             FILEVERSION 0,1,0,0\n\
+             FILEVERSION {nums}\n\
+             PRODUCTVERSION {nums}\n\
              BEGIN\n\
                BLOCK \"StringFileInfo\"\n\
                BEGIN\n\
@@ -28,15 +37,15 @@ fn main() {
                  BEGIN\n\
                    VALUE \"FileDescription\", \"Mixeur\"\n\
                    VALUE \"ProductName\", \"Mixeur\"\n\
-                   VALUE \"ProductVersion\", \"{}\"\n\
+                   VALUE \"FileVersion\", \"{version}\"\n\
+                   VALUE \"ProductVersion\", \"{version}\"\n\
                  END\n\
                END\n\
                BLOCK \"VarFileInfo\"\n\
                BEGIN\n\
                  VALUE \"Translation\", 0x040C, 1200\n\
                END\n\
-             END\n",
-            env!("CARGO_PKG_VERSION")
+             END\n"
         ),
     )
     .expect("écriture du .rc");

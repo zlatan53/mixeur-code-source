@@ -9,7 +9,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
 use std::thread::JoinHandle;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -35,9 +35,16 @@ const WM_BALLOON: u32 = WM_APP + 3;
 /// Message "change de couleur" (wParam = 0xRRGGBB).
 const WM_COLOR: u32 = WM_APP + 4;
 
+/// Clic sur une notification de l'icône (NIN_BALLOONUSERCLICK).
+const NIN_BALLOONUSERCLICK: u32 = WM_USER + 5;
+
 const ID_OPEN: usize = 1;
 const ID_STOP: usize = 2;
 const ID_QUIT: usize = 3;
+
+/// Quelle notification est affichée (pour savoir quoi faire si on clique dessus).
+const BALLOON_INFO: u8 = 0;
+const BALLOON_UPDATE: u8 = 1;
 
 pub struct Tray {
     main: Arc<AtomicIsize>,
@@ -46,6 +53,40 @@ pub struct Tray {
     tray_hwnd: Arc<AtomicIsize>,
     thread: Option<JoinHandle<()>>,
     balloon_shown: bool,
+    balloon_kind: Arc<AtomicU8>,
+    update_clicked: Arc<AtomicBool>,
+}
+
+/// Ce dont le fil des mises à jour a besoin : savoir si la fenêtre est visible, et notifier.
+/// (Shell_NotifyIcon marche depuis n'importe quel fil.)
+#[derive(Clone)]
+pub struct Notifier {
+    main: Arc<AtomicIsize>,
+    tray_hwnd: Arc<AtomicIsize>,
+    balloon_kind: Arc<AtomicU8>,
+}
+
+impl Notifier {
+    pub fn main_visible(&self) -> bool {
+        main_visible(&self.main)
+    }
+
+    /// Notification Windows "mise à jour disponible" (un clic dessus ouvre Mixeur).
+    pub fn notify_update(&self, version: &str) {
+        let h = self.tray_hwnd.load(Ordering::Relaxed);
+        if h == 0 {
+            return;
+        }
+        self.balloon_kind.store(BALLOON_UPDATE, Ordering::Relaxed);
+        if cfg!(debug_assertions) {
+            eprintln!("[maj] notification Windows : Mixeur {version}");
+        }
+        notify(
+            HWND(h as _),
+            "Mise à jour de Mixeur disponible",
+            &format!("Mixeur {version} est prêt. Clique ici pour l'installer, ça prend quelques secondes."),
+        );
+    }
 }
 
 struct Ctx {
@@ -55,6 +96,8 @@ struct Ctx {
     icon: Cell<HICON>,
     size: u32,
     taskbar_created: u32,
+    balloon_kind: Arc<AtomicU8>,
+    update_clicked: Arc<AtomicBool>,
 }
 
 thread_local! {
@@ -67,11 +110,19 @@ impl Tray {
         let main = Arc::new(AtomicIsize::new(main));
         let quit = Arc::new(AtomicBool::new(false));
         let tray_hwnd = Arc::new(AtomicIsize::new(0));
+        let balloon_kind = Arc::new(AtomicU8::new(BALLOON_INFO));
+        let update_clicked = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel();
-        let (m, q, h) = (main.clone(), quit.clone(), tray_hwnd.clone());
+        let shared = Shared {
+            main: main.clone(),
+            quit: quit.clone(),
+            tray_hwnd: tray_hwnd.clone(),
+            balloon_kind: balloon_kind.clone(),
+            update_clicked: update_clicked.clone(),
+        };
         let thread = std::thread::Builder::new()
             .name("tray".into())
-            .spawn(move || run(m, q, h, player, color, tx))
+            .spawn(move || run(shared, player, color, tx))
             .ok()?;
         let thread_id = rx.recv().ok()?;
         Some(Tray {
@@ -81,7 +132,22 @@ impl Tray {
             tray_hwnd,
             thread: Some(thread),
             balloon_shown: false,
+            balloon_kind,
+            update_clicked,
         })
+    }
+
+    pub fn notifier(&self) -> Notifier {
+        Notifier {
+            main: self.main.clone(),
+            tray_hwnd: self.tray_hwnd.clone(),
+            balloon_kind: self.balloon_kind.clone(),
+        }
+    }
+
+    /// On a cliqué sur la notification de mise à jour depuis la dernière fois.
+    pub fn take_update_click(&self) -> bool {
+        self.update_clicked.swap(false, Ordering::Relaxed)
     }
 
     /// "Quitter" a été choisi dans le menu de l'icône.
@@ -102,8 +168,7 @@ impl Tray {
 
     /// La fenêtre principale est affichée (ni cachée dans l'icône, ni réduite).
     pub fn main_visible(&self) -> bool {
-        let h = HWND(self.main.load(Ordering::Relaxed) as _);
-        unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }
+        main_visible(&self.main)
     }
 
     /// Cache la fenêtre sans bulle d'info (démarrage avec Windows).
@@ -172,6 +237,11 @@ pub fn activate_existing() -> bool {
     }
 }
 
+fn main_visible(main: &AtomicIsize) -> bool {
+    let h = HWND(main.load(Ordering::Relaxed) as _);
+    unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }
+}
+
 fn show_main(main: &AtomicIsize) {
     let h = HWND(main.load(Ordering::Relaxed) as _);
     unsafe {
@@ -217,18 +287,25 @@ fn set_icon(hwnd: HWND, icon: HICON, op: NOTIFY_ICON_MESSAGE) {
     }
 }
 
-fn balloon(hwnd: HWND) {
+/// Notification Windows rattachée à l'icône (bulle sous Windows 10, toast sous Windows 11).
+fn notify(hwnd: HWND, title: &str, text: &str) {
     let mut nid = notify_data(hwnd);
     nid.uFlags = NIF_INFO;
     nid.dwInfoFlags = NIIF_INFO;
-    copy_wide(&mut nid.szInfoTitle, "Mixeur tourne toujours");
-    copy_wide(
-        &mut nid.szInfo,
-        "Ta soundboard et ses raccourcis restent actifs. Clique sur l'icône pour rouvrir Mixeur.",
-    );
+    copy_wide(&mut nid.szInfoTitle, title);
+    copy_wide(&mut nid.szInfo, text);
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
+}
+
+fn balloon(hwnd: HWND, kind: &AtomicU8) {
+    kind.store(BALLOON_INFO, Ordering::Relaxed);
+    notify(
+        hwnd,
+        "Mixeur tourne toujours",
+        "Ta soundboard et ses raccourcis restent actifs. Clique sur l'icône pour rouvrir Mixeur.",
+    );
 }
 
 fn menu(hwnd: HWND) {
@@ -265,10 +342,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             WM_TRAY => match (lp.0 as u32) & 0xFFFF {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => show_main(&ctx.main),
                 WM_RBUTTONUP | WM_CONTEXTMENU => menu(hwnd),
+                NIN_BALLOONUSERCLICK => {
+                    if ctx.balloon_kind.load(Ordering::Relaxed) == BALLOON_UPDATE {
+                        ctx.update_clicked.store(true, Ordering::Relaxed);
+                    }
+                    show_main(&ctx.main);
+                }
                 _ => {}
             },
             WM_SHOW => show_main(&ctx.main),
-            WM_BALLOON => balloon(hwnd),
+            WM_BALLOON => balloon(hwnd, &ctx.balloon_kind),
             WM_COLOR => {
                 let v = wp.0;
                 let c = [(v >> 16) as u8, (v >> 8) as u8, v as u8];
@@ -306,14 +389,23 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     handled.unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wp, lp) })
 }
 
-fn run(
+/// Ce que le fil de l'icône partage avec le reste de Mixeur.
+struct Shared {
     main: Arc<AtomicIsize>,
     quit: Arc<AtomicBool>,
     tray_hwnd: Arc<AtomicIsize>,
-    player: PlayHandle,
-    color: [u8; 3],
-    ready: std::sync::mpsc::Sender<u32>,
-) {
+    balloon_kind: Arc<AtomicU8>,
+    update_clicked: Arc<AtomicBool>,
+}
+
+fn run(shared: Shared, player: PlayHandle, color: [u8; 3], ready: std::sync::mpsc::Sender<u32>) {
+    let Shared {
+        main,
+        quit,
+        tray_hwnd,
+        balloon_kind,
+        update_clicked,
+    } = shared;
     unsafe {
         let Ok(module) = GetModuleHandleW(None) else {
             return;
@@ -354,6 +446,8 @@ fn run(
                 icon: Cell::new(icon),
                 size,
                 taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
+                balloon_kind,
+                update_clicked,
             })
         });
         add_icon(hwnd, icon);

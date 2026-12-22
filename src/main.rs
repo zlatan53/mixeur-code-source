@@ -16,8 +16,10 @@ mod startup;
 mod studio;
 mod system;
 mod theme;
+mod titlebar;
 mod tray;
 mod ui;
+mod update;
 mod widgets;
 
 use std::sync::Arc;
@@ -55,8 +57,14 @@ fn main() -> eframe::Result {
     // Les fenêtres d'installation et de désinstallation (pas besoin de l'instance unique).
     match args.get(1).map(String::as_str) {
         Some("--setup") => {
-            return setup_ui::run("Installation de Mixeur", [660.0, 500.0], || {
-                Box::new(setup_ui::SetupApp::new())
+            let update = args.iter().any(|a| a == "--update");
+            let title = if update {
+                "Mise à jour de Mixeur"
+            } else {
+                "Installation de Mixeur"
+            };
+            return setup_ui::run(title, [660.0, 500.0], move || {
+                Box::new(setup_ui::SetupApp::new(update))
             });
         }
         Some("--uninstall") => {
