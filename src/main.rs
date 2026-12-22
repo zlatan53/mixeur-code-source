@@ -10,6 +10,7 @@ mod install;
 mod logo;
 mod loopback;
 mod micfeed;
+mod presets;
 mod setup_ui;
 mod soundboard;
 mod startup;

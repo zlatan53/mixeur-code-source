@@ -576,12 +576,25 @@ fn program_data_str() -> String {
 }
 
 /// Réglages APO sauvegardés d'un périphérique (relus aussi par l'APO au démarrage du son).
-pub fn load_apo_settings(guid: &str) -> Option<ApoSettings> {
+/// Le fichier d'un périphérique. L'APO n'y lit que `apo` (avec le volume déjà compensé) et
+/// ignore le reste : pas besoin d'une nouvelle DLL.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SavedStrip {
+    #[serde(flatten)]
+    pub apo: ApoSettings,
+    /// Position du fader, quand elle diffère du volume appliqué (protection allumée).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fader_db: Option<f32>,
+    #[serde(default)]
+    pub headroom: bool,
+}
+
+pub fn load_apo_settings(guid: &str) -> Option<SavedStrip> {
     let text = std::fs::read_to_string(settings_path(&program_data_str(), guid)).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-pub fn save_apo_settings(guid: &str, s: &ApoSettings) {
+pub fn save_apo_settings(guid: &str, s: &SavedStrip) {
     let path = PathBuf::from(settings_path(&program_data_str(), guid));
     if let Ok(text) = serde_json::to_string_pretty(s) {
         let tmp = path.with_extension("json.tmp");
@@ -594,6 +607,25 @@ pub fn save_apo_settings(guid: &str, s: &ApoSettings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// L'APO déjà installé doit pouvoir relire ce fichier, et Mixeur relire les anciens.
+    #[test]
+    fn saved_strip_stays_compatible_with_the_apo() {
+        let s = SavedStrip {
+            apo: ApoSettings {
+                gain_db: -7.5,
+                ..Default::default()
+            },
+            fader_db: Some(-2.5),
+            headroom: true,
+        };
+        let text = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<ApoSettings>(&text).unwrap(), s.apo);
+        assert_eq!(serde_json::from_str::<SavedStrip>(&text).unwrap(), s);
+        let old = serde_json::to_string(&s.apo).unwrap();
+        let read = serde_json::from_str::<SavedStrip>(&old).unwrap();
+        assert_eq!((read.apo, read.fader_db, read.headroom), (s.apo, None, false));
+    }
 
     /// Lecture seule, sans admin : liste les périphériques et l'état de l'APO.
     /// `cargo test -p mixeur endpoints -- --ignored --nocapture`

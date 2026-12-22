@@ -22,6 +22,7 @@ use crate::config::{self, AppConfig, ChannelConfig, ChannelKind};
 use crate::dsp::biquad::{BandSettings, Coeffs, FilterKind};
 use crate::dsp::params::{BUS_LABELS, NB_BANDS, NB_BUSES, StripParams, default_bands};
 use crate::engine::{self, ChannelSpec, DeviceInfo, DeviceList, Engine};
+use crate::presets;
 use crate::startup;
 use crate::studio::{MicCtx, Studio};
 use crate::system;
@@ -134,6 +135,11 @@ struct Channel {
     dragging: Option<usize>,
     /// Égaliseur en mode avancé (tableau des 8 bandes) plutôt que simple.
     eq_advanced: bool,
+    /// Baisser le volume du point le plus haut de la courbe, pour ne jamais saturer.
+    headroom: bool,
+    /// Cette baisse (dB), et les bandes pour lesquelles elle a été calculée.
+    trim_db: f32,
+    trim_for: Option<[BandSettings; NB_BANDS]>,
 }
 
 /// Ce que l'utilisateur a fait sur une tranche pendant cette image.
@@ -167,7 +173,24 @@ impl Channel {
             selected_band: 3,
             dragging: None,
             eq_advanced: false,
+            headroom: false,
+            trim_db: 0.0,
+            trim_for: None,
         }
+    }
+
+    /// Met à jour la baisse anti-saturation (recalculée seulement si la courbe a changé).
+    fn refresh_trim(&mut self) {
+        let wanted = (self.headroom && self.eq_on).then_some(self.bands);
+        if wanted != self.trim_for {
+            self.trim_for = wanted;
+            self.trim_db = wanted.map_or(0.0, |b| presets::peak_boost_db(&b, DISPLAY_SR));
+        }
+    }
+
+    /// Le volume réellement appliqué : le fader, moins la baisse anti-saturation.
+    fn output_gain_db(&self) -> f32 {
+        self.gain_db - self.trim_db
     }
 
     fn from_config(c: &ChannelConfig) -> Self {
@@ -178,6 +201,8 @@ impl Channel {
         ch.gain_db = c.gain_db;
         ch.muted = c.muted;
         ch.eq_on = c.eq_on;
+        ch.headroom = c.headroom;
+        ch.refresh_trim();
         ch.sync_params();
         ch
     }
@@ -192,6 +217,7 @@ impl Channel {
             eq_on: self.eq_on,
             bands: self.bands.to_vec(),
             routes: self.routes,
+            headroom: self.headroom,
         }
     }
 
@@ -215,7 +241,7 @@ impl Channel {
             p.eq_bypass.store(!self.eq_on, Ordering::Relaxed);
             p.bump_eq();
         }
-        p.gain_db.store(self.gain_db);
+        p.gain_db.store(self.output_gain_db());
         p.muted.store(self.muted, Ordering::Relaxed);
         for b in 0..NB_BUSES {
             p.routes[b].store(self.routes[b], Ordering::Relaxed);
@@ -468,9 +494,19 @@ impl Channel {
                 }
             }
         });
+        // Pour l'écoute seulement : sur un micro, ces courbes n'ont pas de sens.
+        let listening = self.kind != ChannelKind::Microphone;
+        if listening {
+            ui.add_space(8.0);
+            self.music_presets(ui);
+        }
         ui.add_space(12.0);
 
         self.eq_graph(ui);
+        if listening {
+            ui.add_space(10.0);
+            self.headroom_row(ui);
+        }
         ui.add_space(16.0);
         ui.add_enabled_ui(self.eq_on, |ui| {
             if self.eq_advanced {
@@ -478,6 +514,50 @@ impl Channel {
             } else {
                 self.eq_simple(ui);
             }
+        });
+    }
+
+    /// Les courbes pour la musique, et ce que fait celle qui est choisie.
+    fn music_presets(&mut self, ui: &mut Ui) {
+        let mut active = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            section_label(ui, "Musique");
+            ui.add_space(4.0);
+            for p in &presets::MUSIC {
+                let bands = p.bands();
+                let on = self.bands == bands;
+                if on {
+                    active = Some(p.hint);
+                }
+                if widgets::chip(ui, p.name, on).on_hover_text(p.hint).clicked() {
+                    self.bands = bands;
+                    self.eq_on = true;
+                    self.headroom = true;
+                }
+            }
+        });
+        if let Some(hint) = active {
+            ui.add_space(6.0);
+            ui.label(RichText::new(hint).size(12.5).color(TEXT_MUTED));
+        }
+    }
+
+    /// Interrupteur "Éviter la saturation", avec la baisse de volume appliquée.
+    fn headroom_row(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            widgets::switch(ui, &mut self.headroom);
+            self.refresh_trim();
+            ui.label(RichText::new("Éviter la saturation").size(12.5).color(TEXT));
+            let detail = if self.trim_db >= 0.05 {
+                format!("volume baissé de {:.1} dB pour compenser la courbe", self.trim_db)
+            } else if self.headroom {
+                "rien à compenser pour l'instant".into()
+            } else {
+                "baisse le volume d'autant que la courbe l'augmente".to_string()
+            };
+            ui.label(RichText::new(detail).size(12.5).color(TEXT_FAINT));
         });
     }
 
@@ -912,7 +992,7 @@ struct SysStrip {
     last_beat: u32,
     since_beat: f32,
     retry_in: f32,
-    saved: ApoSettings,
+    saved: system::SavedStrip,
     /// Micro (capture) : a des effets de voix et reçoit la soundboard.
     capture: bool,
     voice: VoiceSettings,
@@ -926,17 +1006,20 @@ struct SysStrip {
 
 impl SysStrip {
     fn new(ep: &system::Endpoint) -> Self {
-        let s = system::load_apo_settings(&ep.guid).unwrap_or_default();
+        let file = system::load_apo_settings(&ep.guid).unwrap_or_default();
+        let s = file.apo;
         let kind = match ep.flow {
             system::Flow::Capture => ChannelKind::Microphone,
             _ if ep.name.to_lowercase().contains("casque") => ChannelKind::Headphones,
             _ => ChannelKind::Speakers,
         };
         let mut ch = Channel::new(&short_name(&ep.name), kind, None, [false; NB_BUSES]);
-        ch.gain_db = s.gain_db;
+        ch.gain_db = file.fader_db.unwrap_or(s.gain_db);
+        ch.headroom = file.headroom;
         ch.muted = s.muted;
         ch.eq_on = s.eq_on;
         ch.bands = s.bands;
+        ch.refresh_trim();
         SysStrip {
             guid: ep.guid.clone(),
             device_name: ep.name.clone(),
@@ -946,7 +1029,7 @@ impl SysStrip {
             last_beat: 0,
             since_beat: f32::MAX,
             retry_in: 0.0,
-            saved: s,
+            saved: file,
             capture: ep.flow == system::Flow::Capture,
             voice: s.voice,
             pitch: 0.0,
@@ -957,7 +1040,7 @@ impl SysStrip {
 
     fn settings(&self) -> ApoSettings {
         ApoSettings {
-            gain_db: self.ch.gain_db,
+            gain_db: self.ch.output_gain_db(),
             muted: self.ch.muted,
             eq_on: self.ch.eq_on,
             bands: self.ch.bands,
@@ -967,6 +1050,7 @@ impl SysStrip {
 
     /// Une image : (re)connexion, envoi des réglages, lecture des vumètres.
     fn sync(&mut self, dt: f32) {
+        self.ch.refresh_trim();
         self.retry_in -= dt;
         if self.link.is_none() && self.retry_in <= 0.0 {
             match system::ApoLink::open(&self.guid) {
@@ -1002,7 +1086,12 @@ impl SysStrip {
 
     /// Sauvegarde les réglages (relus par l'APO quand Windows redémarre le son).
     fn save_if_changed(&mut self) {
-        let s = self.settings();
+        let s = system::SavedStrip {
+            apo: self.settings(),
+            // Sans protection, le fichier reste celui d'avant (le fader = le volume appliqué).
+            fader_db: self.ch.headroom.then_some(self.ch.gain_db),
+            headroom: self.ch.headroom,
+        };
         if s != self.saved {
             system::save_apo_settings(&self.guid, &s);
             self.saved = s;
@@ -2569,6 +2658,7 @@ impl eframe::App for MixerApp {
             .chain(self.system.iter_mut().map(|s| &mut s.ch))
         {
             ch.update_meters(dt);
+            ch.refresh_trim();
         }
 
         egui::Panel::top("top")
@@ -2641,9 +2731,23 @@ impl eframe::App for MixerApp {
                     // Debug seulement (MIXEUR_PAGE=4 ou 5) : l'égaliseur seul, simple / avancé.
                     4 | 5 if cfg!(debug_assertions) => {
                         let adv = self.page == 5;
-                        let ch = match self.system.first_mut() {
-                            Some(s) => &mut s.ch,
-                            None => &mut self.buses[0],
+                        // MIXEUR_EQ_DEMO=n : préréglage musique n sur un bus éteint, pour ne
+                        // pas toucher au vrai son pendant une capture.
+                        let demo = std::env::var("MIXEUR_EQ_DEMO")
+                            .ok()
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .and_then(|n| presets::MUSIC.get(n));
+                        let ch = match (self.system.first_mut(), demo) {
+                            (Some(s), None) => &mut s.ch,
+                            (_, demo) => {
+                                let ch = &mut self.buses[0];
+                                if let Some(p) = demo {
+                                    ch.kind = ChannelKind::Headphones;
+                                    ch.bands = p.bands();
+                                    ch.headroom = true;
+                                }
+                                ch
+                            }
                         };
                         ch.eq_advanced = adv;
                         ScrollArea::vertical().id_salt("eq-debug").show(ui, |ui| {

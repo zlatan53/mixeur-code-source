@@ -30,6 +30,9 @@ pub struct ChannelConfig {
     pub bands: Vec<BandSettings>,
     #[serde(default)]
     pub routes: [bool; NB_BUSES],
+    /// Baisser le volume d'autant que l'EQ l'augmente (pas de saturation).
+    #[serde(default)]
+    pub headroom: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
