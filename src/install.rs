@@ -244,19 +244,95 @@ pub fn uninstall(remove_settings: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Un exécutable ne peut pas s'effacer lui-même : un `cmd` caché efface le dossier
-/// 2 secondes après notre sortie.
+/// Les fichiers que Mixeur dépose : les seuls qu'on efface. Jamais "tout le dossier", il a pu
+/// être choisi par l'utilisateur et contenir autre chose.
+const FILES: [&str; 2] = ["mixeur.exe", "mixeur_apo.dll"];
+
+/// Un exécutable ne peut pas s'effacer lui-même : un `cmd` caché efface ses fichiers
+/// 2 secondes après notre sortie, puis le dossier s'il est vide.
 pub fn delete_after_exit(dir: &Path) {
+    let _ = delete_command(dir).spawn();
+}
+
+fn delete_command(dir: &Path) -> Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = Command::new("cmd")
-        .args([
-            "/c",
-            &format!(
-                "ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{}\"",
-                dir.display()
-            ),
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+    let files = FILES.map(|f| format!("\"{}\"", dir.join(f).display()));
+    let mut cmd = Command::new("cmd");
+    // `raw_arg` : `cmd` ne comprend pas les guillemets échappés (\") que `arg` produirait.
+    cmd.raw_arg(format!(
+        "/d /c \"ping 127.0.0.1 -n 3 > nul & del /q {} & rmdir \"{}\"\"",
+        files.join(" "),
+        dir.display()
+    ))
+    .current_dir(std::env::temp_dir())
+    .creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+/// Efface les restes d'anciennes installations dans le dossier temporaire (`MixeurSetup-1234`),
+/// vieux de plus d'une heure : un assistant encore ouvert n'est pas touché.
+pub fn clean_old_payloads() {
+    clean_payloads_in(&std::env::temp_dir(), Duration::from_secs(3600));
+}
+
+fn clean_payloads_in(temp: &Path, older_than: Duration) {
+    for e in std::fs::read_dir(temp).into_iter().flatten().flatten() {
+        let ours = e
+            .file_name()
+            .to_string_lossy()
+            .strip_prefix("MixeurSetup-")
+            .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|d| d >= older_than));
+        if ours && old {
+            for f in FILES {
+                let _ = std::fs::remove_file(e.path().join(f));
+            }
+            let _ = std::fs::remove_dir(e.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let d = std::env::temp_dir()
+            .join(format!("mixeur test {}", std::process::id()))
+            .join(name);
+        std::fs::create_dir_all(&d).unwrap();
+        for f in FILES {
+            std::fs::write(d.join(f), b"x").unwrap();
+        }
+        d
+    }
+
+    #[test]
+    fn deletes_only_our_files() {
+        let (empty, shared) = (folder("a effacer"), folder("dossier choisi"));
+        std::fs::write(shared.join("photo.jpg"), b"x").unwrap();
+        let mut jobs = [&empty, &shared].map(|d| delete_command(d).spawn().unwrap());
+        for j in &mut jobs {
+            let _ = j.wait();
+        }
+        assert!(!empty.exists());
+        assert!(shared.join("photo.jpg").exists() && !shared.join("mixeur.exe").exists());
+        let _ = std::fs::remove_dir_all(shared);
+    }
+
+    #[test]
+    fn cleans_old_setup_folders() {
+        let ours = folder("temp/MixeurSetup-123");
+        let other = folder("temp/MixeurSetup-perso");
+        let temp = ours.parent().unwrap();
+        clean_payloads_in(temp, Duration::from_secs(3600));
+        assert!(ours.exists(), "trop récent : on n'y touche pas");
+        clean_payloads_in(temp, Duration::ZERO);
+        assert!(!ours.exists() && other.exists());
+        let _ = std::fs::remove_dir_all(temp);
+    }
 }

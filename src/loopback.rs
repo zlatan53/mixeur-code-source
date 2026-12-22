@@ -42,7 +42,7 @@ pub struct AudioApp {
     pub active: bool,
 }
 
-fn com_init() {
+pub fn com_init() {
     // Déjà initialisé (autrement) sur ce thread : sans importance, COM est utilisable.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -62,6 +62,19 @@ pub fn process_exe(pid: u32) -> Option<String> {
         Path::new(&path)
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
+    }
+}
+
+/// Le nom d'une appli tel qu'on le lit : "FortniteClient-Win64-Shipping" → "Fortnite".
+pub fn app_name(exe: &str) -> String {
+    let mut n = exe;
+    for suffix in ["-Win64-Shipping", "-WinGDK-Shipping", "-Win64", "Client"] {
+        n = n.strip_suffix(suffix).filter(|s| !s.is_empty()).unwrap_or(n);
+    }
+    let mut c = n.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
     }
 }
 
@@ -292,6 +305,13 @@ fn run(pid: u32, include: bool, mut prod: HeapProd<[f32; 2]>, stop: &AtomicBool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_names_are_readable() {
+        assert_eq!(app_name("FortniteClient-Win64-Shipping"), "Fortnite");
+        assert_eq!(app_name("chrome"), "Chrome");
+        assert_eq!(app_name("Client"), "Client");
+    }
 
     /// `cargo test -p mixeur loopback -- --ignored --nocapture` (lance un son avant).
     #[test]

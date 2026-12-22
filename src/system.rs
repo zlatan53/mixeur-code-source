@@ -23,6 +23,8 @@ use winreg::enums::*;
 
 /// Doit correspondre à `CLSID_MIXEUR_APO` dans apo/src/lib.rs.
 pub const APO_CLSID: &str = "{DB766085-8B93-42AF-BFEC-6DC2A0F6C520}";
+/// Le même, comme effet "de flux" (égaliseur par application).
+pub const STREAM_CLSID: &str = "{DB766086-8B93-42AF-BFEC-6DC2A0F6C520}";
 const IID_IAUDIOPROCESSINGOBJECT: &str = "{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}";
 
 const MMDEVICES: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio";
@@ -31,6 +33,8 @@ const PKEY_DEVICE_FRIENDLY_NAME: &str = "{a45c254e-df1c-4efd-8020-67d146a850e0},
 const FX_COMPOSITE_EFX: &str = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},15";
 /// PKEY_FX_EndpointEffectClsid : forme "simple" (un seul effet). C'est là qu'on se branche.
 const FX_LEGACY_EFX: &str = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},7";
+/// PKEY_FX_StreamEffectClsid : un effet par application qui joue, avant le mélange.
+const FX_LEGACY_SFX: &str = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5";
 /// Toutes les listes CompositeFX : SFX, MFX, EFX, détection de mot-clé, offload.
 const FX_COMPOSITE_ALL: [&str; 8] = [
     "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},13",
@@ -57,6 +61,8 @@ const FX_LEGACY_ALL: [&str; 10] = [
 ];
 /// PKEY_EFX_ProcessingModes_Supported_For_Streaming : modes dans lesquels l'effet endpoint s'applique.
 const FX_EFX_MODES: &str = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},7";
+/// PKEY_SFX_ProcessingModes_Supported_For_Streaming : la même chose pour l'effet de flux.
+const FX_SFX_MODES: &str = "{d3993a3f-99c2-4402-b5ec-a92a0367664b},5";
 /// AUDIO_SIGNALPROCESSINGMODE_DEFAULT.
 const MODE_DEFAULT: &str = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
 const BACKUP_KEY: &str = r"SOFTWARE\Mixeur\Backup";
@@ -90,6 +96,8 @@ pub struct Endpoint {
     pub flow: Flow,
     pub name: String,
     pub installed: bool,
+    /// L'effet de flux est branché : l'égaliseur par application est possible.
+    pub per_app: bool,
 }
 
 fn hklm() -> RegKey {
@@ -129,11 +137,17 @@ pub fn list_endpoints() -> Vec<Endpoint> {
                             .get_value::<Vec<String>, _>(FX_COMPOSITE_EFX)
                             .is_ok_and(|l| contains_clsid(&l))
                 });
+            let per_app = installed
+                && dev
+                    .open_subkey_with_flags("FxProperties", KEY_READ)
+                    .and_then(|fx| fx.get_value::<String, _>(FX_LEGACY_SFX))
+                    .is_ok_and(|v| v.eq_ignore_ascii_case(STREAM_CLSID));
             out.push(Endpoint {
                 guid,
                 flow,
                 name,
                 installed,
+                per_app,
             });
         }
     }
@@ -211,15 +225,20 @@ fn copy_dll(src: &Path) -> anyhow::Result<()> {
 }
 
 fn register_com(dll: &Path) -> anyhow::Result<()> {
+    register_class(dll, APO_CLSID, "Mixeur APO")?;
+    register_class(dll, STREAM_CLSID, "Mixeur APO (par application)")
+}
+
+fn register_class(dll: &Path, id: &str, label: &str) -> anyhow::Result<()> {
     let classes = hklm().open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS)?;
-    let (clsid, _) = classes.create_subkey(format!(r"CLSID\{APO_CLSID}"))?;
-    clsid.set_value("", &"Mixeur APO")?;
+    let (clsid, _) = classes.create_subkey(format!(r"CLSID\{id}"))?;
+    clsid.set_value("", &label)?;
     let (inproc, _) = clsid.create_subkey("InprocServer32")?;
     inproc.set_value("", &dll.to_string_lossy().to_string())?;
     inproc.set_value("ThreadingModel", &"Both")?;
 
     let (apo, _) =
-        classes.create_subkey(format!(r"AudioEngine\AudioProcessingObjects\{APO_CLSID}"))?;
+        classes.create_subkey(format!(r"AudioEngine\AudioProcessingObjects\{id}"))?;
     apo.set_value("FriendlyName", &"Mixeur")?;
     apo.set_value("Copyright", &"Mixeur")?;
     for (name, v) in [
@@ -243,8 +262,10 @@ fn unregister_com() {
     let Ok(classes) = hklm().open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS) else {
         return;
     };
-    let _ = classes.delete_subkey_all(format!(r"CLSID\{APO_CLSID}"));
-    let _ = classes.delete_subkey_all(format!(r"AudioEngine\AudioProcessingObjects\{APO_CLSID}"));
+    for id in [APO_CLSID, STREAM_CLSID] {
+        let _ = classes.delete_subkey_all(format!(r"CLSID\{id}"));
+        let _ = classes.delete_subkey_all(format!(r"AudioEngine\AudioProcessingObjects\{id}"));
+    }
 }
 
 fn fx_key(flow: Flow, guid: &str) -> anyhow::Result<RegKey> {
@@ -308,6 +329,15 @@ fn attach(flow: Flow, guid: &str) -> anyhow::Result<()> {
     if fx.get_raw_value(FX_EFX_MODES).is_err() {
         fx.set_value(FX_EFX_MODES, &vec![MODE_DEFAULT.to_string()])?;
     }
+
+    // Sorties : le même APO une deuxième fois, sur chaque application séparément.
+    if flow == Flow::Render {
+        backup_once(&fx, &backup, FX_SFX_MODES)?;
+        if fx.get_raw_value(FX_SFX_MODES).is_err() {
+            fx.set_value(FX_SFX_MODES, &vec![MODE_DEFAULT.to_string()])?;
+        }
+        fx.set_value(FX_LEGACY_SFX, &STREAM_CLSID)?;
+    }
     Ok(())
 }
 
@@ -322,6 +352,12 @@ fn detach(flow: Flow, guid: &str) -> anyhow::Result<()> {
             .is_ok_and(|v| v.eq_ignore_ascii_case(APO_CLSID))
         {
             let _ = fx.delete_value(FX_LEGACY_EFX);
+        }
+        if fx
+            .get_value::<String, _>(FX_LEGACY_SFX)
+            .is_ok_and(|v| v.eq_ignore_ascii_case(STREAM_CLSID))
+        {
+            let _ = fx.delete_value(FX_LEGACY_SFX);
         }
         return Ok(());
     };
@@ -366,7 +402,15 @@ pub fn install(flow: Flow, guid: &str, dll_src: &Path) -> anyhow::Result<()> {
     let res = (|| -> anyhow::Result<()> {
         copy_dll(dll_src)?;
         register_com(&installed_dll())?;
-        attach(flow, guid)
+        attach(flow, guid)?;
+        // Les autres périphériques déjà branchés profitent aussi de cette version : une seule
+        // autorisation suffit. Un échec chez eux ne doit pas annuler celui qu'on vient de faire.
+        for ep in list_endpoints().iter().filter(|e| e.installed && e.guid != guid) {
+            if let Err(e) = attach(ep.flow, &ep.guid) {
+                install_log(&format!("attention, {} : {e:#}", ep.name));
+            }
+        }
+        Ok(())
     })();
     // Le son doit repartir quoi qu'il arrive.
     let restart = start_audio();
@@ -501,12 +545,50 @@ pub fn install_last_log() -> Option<String> {
 // ═══════════════════ liaison en direct avec l'APO (mémoire partagée) ═══════════════════
 
 use mixeur_dsp::shared::{ApoSettings, SharedBlock, mapping_name, settings_path};
+use mixeur_dsp::streams::{self, StreamsBlock};
 
-/// La zone partagée d'un périphérique, ouverte par Mixeur. Créée par l'APO : si
-/// l'ouverture échoue, c'est que Windows n'a pas (encore) chargé l'APO.
-pub struct ApoLink {
+/// Une zone partagée ouverte par Mixeur. Créée par l'APO : si l'ouverture échoue, c'est que
+/// Windows n'a pas (encore) chargé l'APO.
+pub struct Link<T> {
     handle: windows::Win32::Foundation::HANDLE,
     view: *mut std::ffi::c_void,
+    _block: std::marker::PhantomData<T>,
+}
+
+/// Le son de tout un périphérique.
+pub type ApoLink = Link<SharedBlock>;
+/// Les flux des applications d'un périphérique.
+pub type StreamsLink = Link<StreamsBlock>;
+
+/// Ce qu'on doit savoir d'une zone partagée pour l'ouvrir.
+pub trait Zone {
+    fn name(guid: &str) -> String;
+    fn has_magic(&self) -> bool;
+    fn valid(&self) -> bool;
+}
+
+impl Zone for SharedBlock {
+    fn name(guid: &str) -> String {
+        mapping_name(guid)
+    }
+    fn has_magic(&self) -> bool {
+        self.magic.load(std::sync::atomic::Ordering::Acquire) == mixeur_dsp::shared::MAGIC
+    }
+    fn valid(&self) -> bool {
+        self.is_valid()
+    }
+}
+
+impl Zone for StreamsBlock {
+    fn name(guid: &str) -> String {
+        streams::mapping_name(guid)
+    }
+    fn has_magic(&self) -> bool {
+        self.magic.load(std::sync::atomic::Ordering::Acquire) == streams::MAGIC
+    }
+    fn valid(&self) -> bool {
+        self.is_valid()
+    }
 }
 
 /// Pourquoi on n'a pas pu rejoindre l'APO.
@@ -519,11 +601,10 @@ pub enum LinkError {
 }
 
 // La vue mappée reste valide tant que l'objet existe : on peut la passer à un autre thread.
-unsafe impl Send for ApoLink {}
+unsafe impl<T> Send for Link<T> {}
 
-impl ApoLink {
-    pub fn open(guid: &str) -> Result<ApoLink, LinkError> {
-        use mixeur_dsp::shared::MAGIC;
+impl<T: Zone> Link<T> {
+    pub fn open(guid: &str) -> Result<Link<T>, LinkError> {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Memory::{
             FILE_MAP_READ, FILE_MAP_WRITE, MapViewOfFile, OpenFileMappingW,
@@ -532,22 +613,23 @@ impl ApoLink {
         unsafe {
             // Seulement lecture + écriture : c'est tout ce que l'APO accorde à ton compte.
             let access = FILE_MAP_READ | FILE_MAP_WRITE;
-            let handle = OpenFileMappingW(access.0, false, &HSTRING::from(mapping_name(guid)))
+            let handle = OpenFileMappingW(access.0, false, &HSTRING::from(T::name(guid)))
                 .map_err(|_| LinkError::Absent)?;
-            let view = MapViewOfFile(handle, access, 0, 0, size_of::<SharedBlock>());
+            let view = MapViewOfFile(handle, access, 0, 0, size_of::<T>());
             if view.Value.is_null() {
                 // Zone plus petite que la nôtre : créée par une ancienne DLL.
                 let _ = CloseHandle(handle);
                 return Err(LinkError::Outdated);
             }
-            let link = ApoLink {
+            let link = Link::<T> {
                 handle,
                 view: view.Value,
+                _block: std::marker::PhantomData,
             };
             let b = link.block();
-            if b.is_valid() {
+            if b.valid() {
                 Ok(link)
-            } else if b.magic.load(std::sync::atomic::Ordering::Acquire) == MAGIC {
+            } else if b.has_magic() {
                 Err(LinkError::Outdated)
             } else {
                 Err(LinkError::Absent)
@@ -555,12 +637,12 @@ impl ApoLink {
         }
     }
 
-    pub fn block(&self) -> &SharedBlock {
-        unsafe { &*(self.view as *const SharedBlock) }
+    pub fn block(&self) -> &T {
+        unsafe { &*(self.view as *const T) }
     }
 }
 
-impl Drop for ApoLink {
+impl<T> Drop for Link<T> {
     fn drop(&mut self) {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Memory::{MEMORY_MAPPED_VIEW_ADDRESS, UnmapViewOfFile};

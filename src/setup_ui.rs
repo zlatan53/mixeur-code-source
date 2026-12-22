@@ -429,8 +429,10 @@ impl eframe::App for SetupApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         // Mise à jour réussie : on relance le nouveau Mixeur et on s'en va.
+        // `take` : une seule fois ! La fenêtre dessine encore une image ou deux avant de se
+        // fermer, et relançait un deuxième Mixeur.
         if self.update
-            && let Some(exe) = &self.installed
+            && let Some(exe) = self.installed.take()
         {
             let _ = std::process::Command::new(exe).spawn();
             self.close(&ctx);

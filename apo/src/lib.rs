@@ -28,8 +28,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 
-use mixeur_dsp::processor::Processor;
-use mixeur_dsp::shared::{ApoSettings, SharedBlock};
+use mixeur_dsp::processor::{MAX_CHANNELS, Processor};
+use mixeur_dsp::shared::{self, ApoSettings, SharedBlock};
+use mixeur_dsp::streams::{self, Slot, StreamProcessor, StreamsBlock};
 use windows::Win32::Media::Audio::PKEY_AudioEndpoint_GUID;
 use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 
@@ -48,6 +49,10 @@ use windows_core::{
 
 /// Identifiant unique de notre APO (aussi utilisé par l'installateur de Mixeur).
 pub const CLSID_MIXEUR_APO: GUID = GUID::from_u128(0xDB766085_8B93_42AF_BFEC_6DC2A0F6C520);
+
+/// Le même APO, branché comme effet "de flux" : une copie par application qui joue du son,
+/// avant le mélange. C'est l'égaliseur par application.
+pub const CLSID_MIXEUR_STREAM_APO: GUID = GUID::from_u128(0xDB766086_8B93_42AF_BFEC_6DC2A0F6C520);
 
 /// Nombre d'objets vivants : Windows ne décharge la DLL que quand il tombe à 0.
 static LIVE_OBJECTS: AtomicUsize = AtomicUsize::new(0);
@@ -92,14 +97,48 @@ struct Apo {
     outer: *mut c_void,
     channels: AtomicU32,
     sample_rate: AtomicU32,
-    /// Réglages lus par le traitement : la zone partagée avec Mixeur, sinon `fallback`.
-    params: AtomicPtr<SharedBlock>,
-    fallback: Box<SharedBlock>,
     /// Zone partagée ouverte à `Initialize` (fermée quand l'objet est détruit).
     mapping: UnsafeCell<Option<shm::Mapping>>,
-    /// État des filtres. Seul le thread temps réel y touche pendant le traitement ;
-    /// `LockForProcess` le recrée hors traitement.
-    processor: UnsafeCell<Processor>,
+    role: Role,
+}
+
+/// Ce que fait cet objet. L'état des filtres n'est touché que par le thread temps réel pendant
+/// le traitement ; `LockForProcess` le recrée hors traitement.
+enum Role {
+    /// Tout le son du périphérique (EFX).
+    Endpoint {
+        /// Réglages lus par le traitement : la zone partagée avec Mixeur, sinon `fallback`.
+        params: AtomicPtr<SharedBlock>,
+        /// Jamais lu directement : garde en vie ce que `params` vise au départ.
+        _fallback: Box<SharedBlock>,
+        processor: UnsafeCell<Processor>,
+    },
+    /// Une seule application (SFX).
+    Stream {
+        block: AtomicPtr<StreamsBlock>,
+        /// Notre case dans la zone partagée, entre `LockForProcess` et `UnlockForProcess`.
+        slot: AtomicPtr<Slot>,
+        processor: UnsafeCell<StreamProcessor>,
+    },
+}
+
+impl Role {
+    fn clsid(&self) -> GUID {
+        match self {
+            Role::Endpoint { .. } => CLSID_MIXEUR_APO,
+            Role::Stream { .. } => CLSID_MIXEUR_STREAM_APO,
+        }
+    }
+
+    /// Rend la case du flux.
+    fn release_slot(&self) {
+        if let Role::Stream { slot, .. } = self {
+            let p = slot.swap(null_mut(), Ordering::AcqRel);
+            if !p.is_null() {
+                unsafe { (*p).owner.store(0, Ordering::Release) };
+            }
+        }
+    }
 }
 
 const OFF_ND: usize = offset_of!(Apo, nd);
@@ -119,7 +158,23 @@ fn field_ptr<T>(f: &T) -> *mut c_void {
 
 impl Apo {
     /// Crée l'objet avec 1 référence. Retourne l'adresse de son IUnknown non délégant.
-    fn create(outer: *mut c_void) -> *mut c_void {
+    fn create(outer: *mut c_void, stream: bool) -> *mut c_void {
+        let role = if stream {
+            Role::Stream {
+                block: AtomicPtr::new(null_mut()),
+                slot: AtomicPtr::new(null_mut()),
+                processor: UnsafeCell::new(StreamProcessor::new(48_000.0)),
+            }
+        } else {
+            // Tant que Mixeur n'est pas joignable : réglages neutres (le son passe tel quel).
+            let fallback = SharedBlock::boxed();
+            fallback.init(&ApoSettings::default());
+            Role::Endpoint {
+                params: AtomicPtr::new(&*fallback as *const SharedBlock as *mut SharedBlock),
+                _fallback: fallback,
+                processor: UnsafeCell::new(Processor::new(48_000.0)),
+            }
+        };
         let p = Box::into_raw(Box::new(Apo {
             nd: &ND_VTBL,
             apo: &APO_VTBL,
@@ -130,21 +185,13 @@ impl Apo {
             outer: null_mut(),
             channels: AtomicU32::new(2),
             sample_rate: AtomicU32::new(48_000),
-            params: AtomicPtr::new(null_mut()),
-            fallback: SharedBlock::boxed(),
             mapping: UnsafeCell::new(None),
-            processor: UnsafeCell::new(Processor::new(48_000.0)),
+            role,
         }));
         LIVE_OBJECTS.fetch_add(1, Ordering::SeqCst);
         unsafe {
             let nd = field_ptr(&(*p).nd);
             (*p).outer = if outer.is_null() { nd } else { outer };
-            // Tant que Mixeur n'est pas joignable : réglages neutres (le son passe tel quel).
-            (*p).fallback.init(&ApoSettings::default());
-            (*p).params.store(
-                &*(*p).fallback as *const SharedBlock as *mut SharedBlock,
-                Ordering::Release,
-            );
             nd
         }
     }
@@ -152,6 +199,7 @@ impl Apo {
 
 impl Drop for Apo {
     fn drop(&mut self) {
+        self.role.release_slot();
         LIVE_OBJECTS.fetch_sub(1, Ordering::SeqCst);
         log("APO détruit");
     }
@@ -254,7 +302,7 @@ static ND_VTBL: IUnknown_Vtbl = IUnknown_Vtbl {
 
 // ── IAudioProcessingObject ──
 
-fn registration_properties() -> APO_REG_PROPERTIES {
+fn registration_properties(clsid: GUID) -> APO_REG_PROPERTIES {
     fn wide<const N: usize>(s: &str) -> [u16; N] {
         let mut out = [0u16; N];
         for (o, c) in out.iter_mut().zip(s.encode_utf16().take(N - 1)) {
@@ -263,7 +311,7 @@ fn registration_properties() -> APO_REG_PROPERTIES {
         out
     }
     APO_REG_PROPERTIES {
-        clsid: CLSID_MIXEUR_APO,
+        clsid,
         Flags: APO_FLAG(APO_FLAG_DEFAULT.0 | APO_FLAG_INPLACE.0),
         szFriendlyName: wide("Mixeur"),
         szCopyrightInfo: wide("Mixeur"),
@@ -300,21 +348,24 @@ fn format_supported(
         let Some(req) = IAudioMediaType::from_raw_borrowed(&requested) else {
             return E_POINTER;
         };
-        let Some(rf) = float_format(req) else {
+        let wanted = float_format(req);
+        // APO "en place" : l'entrée et la sortie doivent avoir exactement le même format.
+        // Sinon on ne dit pas juste "non" : on propose celui d'en face (S_FALSE). C'est cette
+        // proposition que Windows transmet aux applis qui demandent "44,1 kHz, c'est possible ?".
+        // Sans elle, Spotify croit la sortie prise en mode exclusif et refuse de jouer.
+        if let Some(opp) = IAudioMediaType::from_raw_borrowed(&opposite)
+            && let Some(of) = float_format(opp)
+        {
+            let same = wanted.is_some_and(|rf| {
+                of.dwSamplesPerFrame == rf.dwSamplesPerFrame
+                    && of.fFramesPerSecond == rf.fFramesPerSecond
+            });
+            *ppsupported = if same { req } else { opp }.clone().into_raw();
+            return if same { S_OK } else { S_FALSE };
+        }
+        if wanted.is_none() {
             log("format refusé : pas du f32");
             return APOERR_FORMAT_NOT_SUPPORTED;
-        };
-        // APO "en place" : l'entrée et la sortie doivent avoir exactement le même format.
-        if let Some(opp) = IAudioMediaType::from_raw_borrowed(&opposite) {
-            match float_format(opp) {
-                Some(of)
-                    if of.dwSamplesPerFrame == rf.dwSamplesPerFrame
-                        && of.fFramesPerSecond == rf.fFramesPerSecond => {}
-                _ => {
-                    log("format refusé : entrée/sortie différentes");
-                    return APOERR_FORMAT_NOT_SUPPORTED;
-                }
-            }
         }
         *ppsupported = req.clone().into_raw();
         S_OK
@@ -334,7 +385,7 @@ unsafe extern "system" fn apo_get_latency(_this: *mut c_void, p: *mut i64) -> HR
 }
 
 unsafe extern "system" fn apo_get_registration(
-    _this: *mut c_void,
+    this: *mut c_void,
     pp: *mut *mut APO_REG_PROPERTIES,
 ) -> HRESULT {
     guard(|| unsafe {
@@ -345,7 +396,7 @@ unsafe extern "system" fn apo_get_registration(
         if p.is_null() {
             return E_OUTOFMEMORY;
         }
-        p.write(registration_properties());
+        p.write(registration_properties(obj(this, OFF_APO).role.clsid()));
         *pp = p;
         S_OK
     })
@@ -410,25 +461,42 @@ unsafe extern "system" fn apo_initialize(this: *mut c_void, cb: u32, data: *cons
             ));
             return S_OK;
         };
-        match shm::open_or_create(&guid) {
-            Some((m, existed)) => {
-                let block = &*m.block();
-                // Premier APO du moteur audio pour ce périphérique : on charge les réglages sauvegardés.
-                if !existed || !block.is_valid() {
-                    block.init(&shm::load_settings(&guid));
-                }
-                s.params
-                    .store(m.block() as *mut SharedBlock, Ordering::Release);
-                *s.mapping.get() = Some(m);
-                log(&format!(
-                    "Initialize {guid} : zone partagée {}",
-                    if existed { "rejointe" } else { "créée" }
-                ));
+        let done = match &s.role {
+            Role::Endpoint { params, .. } => {
+                shm::open_or_create::<SharedBlock>(&shared::mapping_name(&guid)).map(|(m, existed)| {
+                    let block = &*m.block::<SharedBlock>();
+                    // Premier APO du moteur audio pour ce périphérique : on charge les réglages
+                    // sauvegardés.
+                    if !existed || !block.is_valid() {
+                        block.init(&shm::load_settings(&guid));
+                    }
+                    params.store(m.block::<SharedBlock>() as *mut _, Ordering::Release);
+                    *s.mapping.get() = Some(m);
+                    existed
+                })
             }
-            None => log(&format!(
-                "Initialize {guid} : zone partagée impossible, réglages neutres"
-            )),
-        }
+            Role::Stream { block, .. } => {
+                shm::open_or_create::<StreamsBlock>(&streams::mapping_name(&guid)).map(|(m, existed)| {
+                    let b = &*m.block::<StreamsBlock>();
+                    // Sans Mixeur, les flux passent tels quels (l'EQ de la sortie fait tout).
+                    if !existed || !b.is_valid() {
+                        b.init();
+                    }
+                    block.store(m.block::<StreamsBlock>() as *mut _, Ordering::Release);
+                    *s.mapping.get() = Some(m);
+                    existed
+                })
+            }
+        };
+        let kind = match s.role {
+            Role::Endpoint { .. } => "sortie",
+            Role::Stream { .. } => "flux",
+        };
+        log(&match done {
+            Some(true) => format!("Initialize {guid} ({kind}) : zone partagée rejointe"),
+            Some(false) => format!("Initialize {guid} ({kind}) : zone partagée créée"),
+            None => format!("Initialize {guid} ({kind}) : zone partagée impossible, réglages neutres"),
+        });
         S_OK
     })
 }
@@ -494,24 +562,48 @@ unsafe extern "system" fn cfg_lock(
         s.sample_rate
             .store(f.fFramesPerSecond as u32, Ordering::Relaxed);
         // Hors traitement : on (re)crée les filtres à la bonne fréquence.
-        *s.processor.get() = Processor::new(f.fFramesPerSecond);
-        let params = &*s.params.load(Ordering::Acquire);
-        params
-            .sample_rate
-            .store(f.fFramesPerSecond as u32, Ordering::Relaxed);
-        params
-            .channels
-            .store(f.dwSamplesPerFrame, Ordering::Relaxed);
+        let mut slot_id = String::new();
+        match &s.role {
+            Role::Endpoint {
+                params, processor, ..
+            } => {
+                *processor.get() = Processor::new(f.fFramesPerSecond);
+                let params = &*params.load(Ordering::Acquire);
+                params
+                    .sample_rate
+                    .store(f.fFramesPerSecond as u32, Ordering::Relaxed);
+                params
+                    .channels
+                    .store(f.dwSamplesPerFrame, Ordering::Relaxed);
+            }
+            Role::Stream {
+                block,
+                slot,
+                processor,
+            } => {
+                *processor.get() = StreamProcessor::new(f.fFramesPerSecond);
+                s.role.release_slot();
+                if let Some(b) = block.load(Ordering::Acquire).as_ref()
+                    && let Some(free) = b.claim(std::process::id())
+                {
+                    slot_id = format!(", flux n° {}", free.id.load(Ordering::Relaxed));
+                    slot.store(free as *const Slot as *mut Slot, Ordering::Release);
+                }
+            }
+        }
         log(&format!(
-            "LockForProcess : {} Hz, {} canaux",
+            "LockForProcess : {} Hz, {} canaux{slot_id}",
             f.fFramesPerSecond, f.dwSamplesPerFrame
         ));
         S_OK
     })
 }
 
-unsafe extern "system" fn cfg_unlock(_this: *mut c_void) -> HRESULT {
-    S_OK
+unsafe extern "system" fn cfg_unlock(this: *mut c_void) -> HRESULT {
+    guard(|| unsafe {
+        obj(this, OFF_CFG).role.release_slot();
+        S_OK
+    })
 }
 
 static CFG_VTBL: IAudioProcessingObjectConfiguration_Vtbl =
@@ -555,22 +647,46 @@ unsafe extern "system" fn rt_process(
             return;
         }
         let mut src = input.pBuffer as *const f32;
-        if input.u32BufferFlags == BUFFER_SILENT || src.is_null() {
+        let silent = input.u32BufferFlags == BUFFER_SILENT || src.is_null();
+        if silent {
             // Bloc "silencieux" : son contenu n'est pas fiable. On le remplace par de vrais zéros
             // et on le traite quand même : la soundboard et les traînes d'écho/réverb doivent passer.
             std::ptr::write_bytes(output.pBuffer as *mut f32, 0, frames as usize * channels);
             src = output.pBuffer as *const f32;
             output.u32BufferFlags = BUFFER_VALID;
         }
-        // Réglages vivants : la zone partagée avec Mixeur (ou les réglages neutres de secours).
-        let params = &*s.params.load(Ordering::Acquire);
-        (*s.processor.get()).process(
-            params,
-            src,
-            output.pBuffer as *mut f32,
-            frames as usize,
-            channels,
-        );
+        let dst = output.pBuffer as *mut f32;
+        match &s.role {
+            Role::Endpoint {
+                params, processor, ..
+            } => {
+                // Réglages vivants : la zone partagée avec Mixeur (ou les réglages de secours).
+                let params = &*params.load(Ordering::Acquire);
+                (*processor.get()).process(params, src, dst, frames as usize, channels);
+            }
+            Role::Stream {
+                block,
+                slot,
+                processor,
+            } => {
+                let n = frames as usize * channels;
+                if src != dst as *const f32 {
+                    std::ptr::copy_nonoverlapping(src, dst, n);
+                }
+                let (Some(block), Some(slot)) = (
+                    block.load(Ordering::Acquire).as_ref(),
+                    slot.load(Ordering::Acquire).as_ref(),
+                ) else {
+                    return; // pas de case : le son passe tel quel
+                };
+                if channels <= MAX_CHANNELS {
+                    let buf = std::slice::from_raw_parts_mut(dst, n);
+                    if !(*processor.get()).process(block, slot, buf, channels, silent) {
+                        output.u32BufferFlags = BUFFER_SILENT;
+                    }
+                }
+            }
+        }
     }));
 }
 
@@ -618,7 +734,9 @@ static FX_VTBL: IAudioSystemEffects2_Vtbl = IAudioSystemEffects2_Vtbl {
 // ═══════════════════════════ fabrique COM + exports ═══════════════════════════
 
 #[implement(IClassFactory)]
-struct Factory;
+struct Factory {
+    stream: bool,
+}
 
 impl IClassFactory_Impl for Factory_Impl {
     fn CreateInstance(
@@ -642,7 +760,7 @@ impl IClassFactory_Impl for Factory_Impl {
             if !outer_raw.is_null() && iid != IUnknown::IID {
                 return Err(CLASS_E_NOAGGREGATION.into());
             }
-            let nd = Apo::create(outer_raw);
+            let nd = Apo::create(outer_raw, self.stream);
             let hr = nd_query(nd, riid, ppv);
             nd_release(nd); // la référence de création ; il reste celle rendue à l'appelant
             hr.ok()
@@ -666,14 +784,16 @@ pub unsafe extern "system" fn DllGetClassObject(
     }
     unsafe {
         *ppv = null_mut();
-        if *rclsid != CLSID_MIXEUR_APO {
-            return CLASS_E_CLASSNOTAVAILABLE;
-        }
+        let stream = match *rclsid {
+            CLSID_MIXEUR_APO => false,
+            CLSID_MIXEUR_STREAM_APO => true,
+            _ => return CLASS_E_CLASSNOTAVAILABLE,
+        };
         static FIRST: AtomicBool = AtomicBool::new(true);
         if FIRST.swap(false, Ordering::Relaxed) {
             log("DLL chargée par Windows (DllGetClassObject)");
         }
-        let factory: IClassFactory = Factory.into();
+        let factory: IClassFactory = Factory { stream }.into();
         factory.query(riid, ppv)
     }
 }
@@ -693,10 +813,14 @@ mod tests {
     use super::*;
 
     fn factory() -> IClassFactory {
+        factory_of(CLSID_MIXEUR_APO)
+    }
+
+    fn factory_of(clsid: GUID) -> IClassFactory {
         unsafe {
             let mut f: *mut c_void = null_mut();
             assert_eq!(
-                DllGetClassObject(&CLSID_MIXEUR_APO, &IClassFactory::IID, &mut f),
+                DllGetClassObject(&clsid, &IClassFactory::IID, &mut f),
                 S_OK
             );
             IClassFactory::from_raw(f)
@@ -730,7 +854,15 @@ mod tests {
 
     /// Un objet "externe" quelconque, pour simuler l'agrégation faite par Windows.
     #[implement(IAudioMediaType)]
-    struct FakeFormat;
+    struct FakeFormat {
+        rate: f32,
+        channels: u32,
+    }
+
+    const F48: FakeFormat = FakeFormat {
+        rate: 48_000.0,
+        channels: 2,
+    };
 
     impl IAudioMediaType_Impl for FakeFormat_Impl {
         fn IsCompressedFormat(&self) -> Result<BOOL> {
@@ -746,10 +878,10 @@ mod tests {
             unsafe {
                 *f = UNCOMPRESSEDAUDIOFORMAT {
                     guidFormatType: KSDATAFORMAT_SUBTYPE_IEEE_FLOAT,
-                    dwSamplesPerFrame: 2,
+                    dwSamplesPerFrame: self.channels,
                     dwBytesPerSampleContainer: 4,
                     dwValidBitsPerSample: 32,
-                    fFramesPerSecond: 48_000.0,
+                    fFramesPerSecond: self.rate,
                     dwChannelMask: 3,
                 }
             };
@@ -761,7 +893,7 @@ mod tests {
     #[test]
     fn supports_aggregation() {
         unsafe {
-            let outer: IUnknown = FakeFormat.into();
+            let outer: IUnknown = F48.into();
             // Agrégé : on ne peut demander que IUnknown…
             assert!(
                 factory()
@@ -780,13 +912,39 @@ mod tests {
         }
     }
 
+    /// Une appli demande du 44,1 kHz (Spotify) ou du mono sur une sortie en 48 kHz stéréo : on
+    /// doit répondre "pas exactement, mais voici ce qui marche", jamais un refus sec.
+    #[test]
+    fn other_formats_get_a_suggestion() {
+        for clsid in [CLSID_MIXEUR_APO, CLSID_MIXEUR_STREAM_APO] {
+            let apo: IAudioProcessingObject =
+                unsafe { factory_of(clsid).CreateInstance(None).unwrap() };
+            let vt = unsafe { &**(apo.as_raw() as *const *const IAudioProcessingObject_Vtbl) };
+            let out: IAudioMediaType = F48.into();
+            for (rate, channels, expected) in
+                [(48_000.0, 2, S_OK), (44_100.0, 2, S_FALSE), (48_000.0, 1, S_FALSE)]
+            {
+                let ask: IAudioMediaType = FakeFormat { rate, channels }.into();
+                for check in [vt.IsInputFormatSupported, vt.IsOutputFormatSupported] {
+                    unsafe {
+                        let mut p = null_mut();
+                        let hr = check(apo.as_raw(), out.as_raw(), ask.as_raw(), &mut p);
+                        assert_eq!(hr, expected, "{rate} Hz, {channels} canaux");
+                        let got = float_format(&IAudioMediaType::from_raw(p)).unwrap();
+                        assert_eq!((got.fFramesPerSecond, got.dwSamplesPerFrame), (48_000.0, 2));
+                    }
+                }
+            }
+        }
+    }
+
     /// Le cycle complet (formats, LockForProcess, traitement), réglages neutres.
     #[test]
     fn full_cycle_is_transparent_by_default() {
         unsafe {
             let apo: IAudioProcessingObject = factory().CreateInstance(None).unwrap();
             apo.Initialize(&[]).unwrap();
-            let fmt: IAudioMediaType = FakeFormat.into();
+            let fmt: IAudioMediaType = F48.into();
             apo.IsInputFormatSupported(&fmt, &fmt).unwrap();
             apo.IsOutputFormatSupported(&fmt, &fmt).unwrap();
 
@@ -817,6 +975,71 @@ mod tests {
             assert!(buf.iter().all(|&s| (s - 1.0).abs() < 1e-5));
             cfg.UnlockForProcess().unwrap();
             std::mem::ManuallyDrop::into_inner(desc.pFormat);
+        }
+    }
+
+    /// Deux applis en même temps, comme dans le moteur audio : chaque objet "flux" prend sa
+    /// case, applique sa propre courbe, et la rend à la fin.
+    #[test]
+    fn stream_apos_are_independent() {
+        unsafe {
+            let block = StreamsBlock::boxed();
+            block.init();
+            block.per_app.store(1, Ordering::Relaxed);
+            let fmt: IAudioMediaType = F48.into();
+            let mut bufs = [vec![0.1f32; 960], vec![0.1f32; 960]];
+            let mut apos = Vec::new();
+            for buf in &mut bufs {
+                let apo: IAudioProcessingObject = factory_of(CLSID_MIXEUR_STREAM_APO)
+                    .CreateInstance(None)
+                    .unwrap();
+                let props = apo.GetRegistrationProperties().unwrap();
+                assert_eq!((*props).clsid, CLSID_MIXEUR_STREAM_APO);
+                windows::Win32::System::Com::CoTaskMemFree(Some(props as _));
+                let Role::Stream { block: b, .. } = &obj(apo.as_raw(), OFF_APO).role else {
+                    panic!("mauvais rôle")
+                };
+                b.store(&*block as *const _ as *mut _, Ordering::Release);
+                let desc = APO_CONNECTION_DESCRIPTOR {
+                    Type: APO_CONNECTION_BUFFER_TYPE_EXTERNAL,
+                    pBuffer: buf.as_mut_ptr() as usize,
+                    u32MaxFrameCount: 480,
+                    pFormat: std::mem::ManuallyDrop::new(Some(fmt.clone())),
+                    u32Signature: 0,
+                };
+                let p: *const APO_CONNECTION_DESCRIPTOR = &desc;
+                let cfg: IAudioProcessingObjectConfiguration = apo.cast().unwrap();
+                cfg.LockForProcess(&[p], &[p]).unwrap();
+                std::mem::ManuallyDrop::into_inner(desc.pFormat);
+                apos.push(apo);
+            }
+            let me = std::process::id();
+            assert!((0..2).all(|i| block.slots[i].owner.load(Ordering::Relaxed) == me));
+            // Le premier a sa courbe (-20 dB), le deuxième suit la sortie (neutre).
+            let mut quiet = streams::Curve::neutral();
+            quiet.gain_db = -20.0;
+            block.slots[0].own.store(&quiet);
+            block.slots[0].has_own.store(1, Ordering::Release);
+            for (apo, buf) in apos.iter().zip(&mut bufs) {
+                let rt: IAudioProcessingObjectRT = apo.cast().unwrap();
+                let mut conn = APO_CONNECTION_PROPERTY {
+                    pBuffer: buf.as_mut_ptr() as usize,
+                    u32ValidFrameCount: 480,
+                    u32BufferFlags: BUFFER_VALID,
+                    u32Signature: 0,
+                };
+                let mut out: *mut APO_CONNECTION_PROPERTY = &mut conn;
+                let inp: *const APO_CONNECTION_PROPERTY = out;
+                rt.APOProcess(1, &inp, 1, &mut out);
+            }
+            assert!((bufs[0][959] - 0.01).abs() < 1e-5);
+            assert!((bufs[1][959] - 0.1).abs() < 1e-5);
+            let cfg: IAudioProcessingObjectConfiguration = apos[0].cast().unwrap();
+            cfg.UnlockForProcess().unwrap();
+            drop(cfg);
+            assert_eq!(block.slots[0].owner.load(Ordering::Relaxed), 0);
+            apos.clear();
+            assert_eq!(block.slots[1].owner.load(Ordering::Relaxed), 0);
         }
     }
 }

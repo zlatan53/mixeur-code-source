@@ -3,7 +3,7 @@
 
 use std::ffi::c_void;
 
-use mixeur_dsp::shared::{ApoSettings, SharedBlock, mapping_name, settings_path};
+use mixeur_dsp::shared::{ApoSettings, settings_path};
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HLOCAL, INVALID_HANDLE_VALUE,
     LocalFree,
@@ -25,8 +25,8 @@ pub struct Mapping {
 }
 
 impl Mapping {
-    pub fn block(&self) -> *const SharedBlock {
-        self.view as *const SharedBlock
+    pub fn block<T>(&self) -> *const T {
+        self.view as *const T
     }
 }
 
@@ -58,7 +58,7 @@ pub fn load_settings(endpoint_guid: &str) -> ApoSettings {
 ///  - Système, Service local, Administrateurs : tout ;
 ///  - Utilisateurs authentifiés (Mixeur) : lecture/écriture ;
 ///  - étiquette d'intégrité "faible" : un programme normal (intégrité moyenne) a le droit d'écrire.
-pub fn open_or_create(endpoint_guid: &str) -> Option<(Mapping, bool)> {
+pub fn open_or_create<T>(name: &str) -> Option<(Mapping, bool)> {
     unsafe {
         let mut sd = PSECURITY_DESCRIPTOR::default();
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -73,8 +73,8 @@ pub fn open_or_create(endpoint_guid: &str) -> Option<(Mapping, bool)> {
             lpSecurityDescriptor: sd.0,
             bInheritHandle: false.into(),
         };
-        let name = HSTRING::from(mapping_name(endpoint_guid));
-        let size = size_of::<SharedBlock>() as u32;
+        let name = HSTRING::from(name);
+        let size = size_of::<T>() as u32;
         let handle = CreateFileMappingW(
             INVALID_HANDLE_VALUE,
             Some(&sa),

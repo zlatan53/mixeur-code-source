@@ -18,6 +18,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icon;
 
+use crate::appeq::{AppEq, AppRule, AppState, Output};
 use crate::config::{self, AppConfig, ChannelConfig, ChannelKind};
 use crate::dsp::biquad::{BandSettings, Coeffs, FilterKind};
 use crate::dsp::params::{BUS_LABELS, NB_BANDS, NB_BUSES, StripParams, default_bands};
@@ -979,6 +980,49 @@ fn eq_preset(gains: [f32; NB_BANDS], cut_lows: bool) -> [BandSettings; NB_BANDS]
     b
 }
 
+/// Le menu des préréglages d'une appli.
+fn preset_combo(
+    ui: &mut Ui,
+    id: (&str, usize),
+    r: &mut AppRule,
+    own_curve: [BandSettings; NB_BANDS],
+) {
+    const OWN: &str = "Ma courbe";
+    egui::ComboBox::from_id_salt(id)
+        .width(190.0)
+        .height(420.0)
+        .selected_text(r.preset.clone())
+        .show_ui(ui, |ui| {
+            let mut item = |ui: &mut Ui, name: &str, hint: &str, bands| {
+                let mut resp = ui.selectable_label(r.preset == name, name);
+                if !hint.is_empty() {
+                    resp = resp.on_hover_text(hint);
+                }
+                if resp.clicked() {
+                    r.preset = name.to_owned();
+                    r.bands = bands;
+                }
+            };
+            section_label(ui, "Musique");
+            for p in &presets::MUSIC {
+                item(ui, p.name, p.hint, p.bands());
+            }
+            ui.add_space(6.0);
+            section_label(ui, "Général");
+            for (name, gains, cut_lows) in EQ_PRESETS {
+                item(ui, name, "", eq_preset(gains, cut_lows));
+            }
+            ui.add_space(6.0);
+            section_label(ui, "Perso");
+            item(
+                ui,
+                OWN,
+                "Copie la courbe affichée en ce moment dans l'égaliseur du périphérique.",
+                own_curve,
+            );
+        });
+}
+
 // ═══════════════════ tranches "Windows" : pilotage de l'APO ═══════════════════
 
 /// Un périphérique Windows traité par l'APO, piloté via la mémoire partagée.
@@ -1002,6 +1046,8 @@ struct SysStrip {
     vad: f32,
     /// L'APO chargé par Windows est d'une ancienne version.
     outdated: bool,
+    /// L'effet de flux est branché sur cette sortie (égaliseur par application possible).
+    per_app: bool,
 }
 
 impl SysStrip {
@@ -1035,9 +1081,23 @@ impl SysStrip {
             pitch: 0.0,
             vad: 0.0,
             outdated: false,
+            per_app: ep.per_app,
         }
     }
 
+    /// Ce que le fil de l'égaliseur par application doit savoir de cette sortie.
+    fn output(&self) -> Option<Output> {
+        (self.per_app && !self.capture).then(|| Output {
+            guid: self.guid.clone(),
+            eq_on: self.ch.eq_on,
+            bands: self.ch.bands,
+            fader_db: self.ch.gain_db,
+            trim_db: self.ch.trim_db,
+        })
+    }
+
+    /// Les réglages de la sortie, seule. (C'est aussi ce qu'on enregistre : Mixeur fermé, il
+    /// n'y a plus personne pour reconnaître les applis.)
     fn settings(&self) -> ApoSettings {
         ApoSettings {
             gain_db: self.ch.output_gain_db(),
@@ -1049,7 +1109,8 @@ impl SysStrip {
     }
 
     /// Une image : (re)connexion, envoi des réglages, lecture des vumètres.
-    fn sync(&mut self, dt: f32) {
+    /// `in_streams` : l'EQ se fait application par application, donc pas ici.
+    fn sync(&mut self, dt: f32, in_streams: bool) {
         self.ch.refresh_trim();
         self.retry_in -= dt;
         if self.link.is_none() && self.retry_in <= 0.0 {
@@ -1067,7 +1128,12 @@ impl SysStrip {
             return;
         };
         let block = link.block();
-        block.apply(&self.settings());
+        let mut s = self.settings();
+        if in_streams {
+            s.eq_on = false;
+            s.gain_db = self.ch.gain_db;
+        }
+        block.apply(&s);
         for c in 0..2 {
             self.ch.params.peak_in[c].store_max(SharedBlock::take_peak(&block.peak_in[c]));
             self.ch.params.peak_out[c].store_max(SharedBlock::take_peak(&block.peak_out[c]));
@@ -1186,6 +1252,9 @@ pub struct MixerApp {
     accent: [u8; 3],
     /// Premier lancement après l'installateur (`--welcome`).
     show_welcome: bool,
+    /// Égaliseur par application.
+    app_rules: Vec<AppRule>,
+    app_eq: AppEq,
     // Mises à jour.
     auto_update: bool,
     /// Partagé avec le fil qui vérifie et rappelle, même fenêtre cachée.
@@ -1242,6 +1311,10 @@ impl MixerApp {
             }
             _ => false,
         });
+        let app_rules = loaded
+            .as_ref()
+            .map(|c| c.app_rules.clone())
+            .unwrap_or_default();
         let (inputs, buses, latency_ms) = match loaded {
             Some(cfg) => (
                 cfg.inputs.iter().map(Channel::from_config).collect(),
@@ -1295,6 +1368,8 @@ impl MixerApp {
             settings_error: None,
             accent: theme::accent_rgb(),
             show_welcome: std::env::args().any(|a| a == "--welcome"),
+            app_eq: AppEq::start(app_rules.clone()),
+            app_rules,
             auto_update,
             watch,
             update: UpdateUi::Idle,
@@ -1323,7 +1398,11 @@ impl MixerApp {
         eps.sort_by_key(|e| e.flow == system::Flow::Capture);
         for ep in eps {
             match old.iter().position(|s| s.guid == ep.guid) {
-                Some(i) => self.system.push(old.swap_remove(i)),
+                Some(i) => {
+                    let mut s = old.swap_remove(i);
+                    s.per_app = ep.per_app;
+                    self.system.push(s);
+                }
                 None => self.system.push(SysStrip::new(ep)),
             }
         }
@@ -1383,6 +1462,7 @@ impl MixerApp {
             auto_update: self.auto_update,
             last_update_check: self.watch.last_check.load(Ordering::Relaxed),
             update_remind_at: self.watch.remind_at.load(Ordering::Relaxed),
+            app_rules: self.app_rules.clone(),
         }
     }
 
@@ -1693,15 +1773,181 @@ impl MixerApp {
             });
 
         if let Some(args) = action {
-            // L'élévation bloque jusqu'à la fin : on la fait hors de l'interface.
-            self.system_msg = None;
-            self.engine = None; // libère les périphériques avant le redémarrage du service audio
-            self.system_job = Some(std::thread::spawn(move || system::run_elevated(&args)));
+            self.run_admin(args);
         }
         if busy {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         self.show_system = open;
+    }
+
+    /// Lance une opération sur l'APO (fenêtre UAC à valider).
+    fn run_admin(&mut self, args: Vec<String>) {
+        // L'élévation bloque jusqu'à la fin : on la fait hors de l'interface.
+        self.system_msg = None;
+        self.engine = None; // libère les périphériques avant le redémarrage du service audio
+        self.system_job = Some(std::thread::spawn(move || system::run_elevated(&args)));
+    }
+
+    /// Les règles "appli → préréglage".
+    fn app_eq_card(&mut self, ui: &mut Ui) {
+        let Some(first) = self.system.iter().find(|s| !s.capture) else {
+            return; // aucune sortie traitée par Mixeur
+        };
+        // (Debug : MIXEUR_APPEQ_DEMO montre la liste sans que l'effet soit installé.)
+        let ready = self.system.iter().any(|s| s.per_app && !s.capture)
+            || cfg!(debug_assertions) && std::env::var_os("MIXEUR_APPEQ_DEMO").is_some();
+        let own_curve = match self.sel {
+            Sel::System(i) if self.system.get(i).is_some_and(|s| !s.capture) => {
+                self.system[i].ch.bands
+            }
+            _ => first.ch.bands,
+        };
+        let install = vec![
+            "--apo-install".to_string(),
+            "Render".to_string(),
+            first.guid.clone(),
+            system::built_dll().to_string_lossy().to_string(),
+        ];
+        let mut run = None;
+        ui.add_space(20.0);
+        Frame::new()
+            .fill(SURFACE)
+            .stroke(Stroke::new(1.0, BORDER))
+            .corner_radius(10)
+            .inner_margin(Margin::same(16))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(icon::APP_WINDOW).size(16.0).color(accent()));
+                    ui.label(
+                        RichText::new("Égaliseur par application")
+                            .font(semibold(15.0))
+                            .color(TEXT),
+                    );
+                });
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(
+                        "Chaque appli garde son propre réglage, même quand plusieurs jouent en même \
+                         temps. Les autres suivent l'égaliseur du périphérique.",
+                    )
+                    .size(12.5)
+                    .color(TEXT_MUTED),
+                );
+                ui.add_space(14.0);
+                if ready {
+                    self.app_rules_list(ui, own_curve);
+                } else if self.system_job.is_some() {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(
+                            RichText::new("Valide la fenêtre Windows (UAC)… le son va se couper une seconde.")
+                                .color(TEXT_MUTED),
+                        );
+                    });
+                } else {
+                    ui.horizontal(|ui| {
+                        if widgets::primary_button(ui, icon::PLUGS_CONNECTED, "Activer", true).clicked() {
+                            run = Some(install);
+                        }
+                        ui.label(
+                            RichText::new(
+                                "À faire une fois : Windows demandera ton autorisation et le son se \
+                                 coupera une seconde.",
+                            )
+                            .size(12.5)
+                            .color(TEXT_FAINT),
+                        );
+                    });
+                    if let Some((false, msg)) = &self.system_msg {
+                        ui.add_space(8.0);
+                        widgets::notice(ui, icon::WARNING_CIRCLE, DANGER, msg);
+                    }
+                }
+            });
+        if let Some(args) = run {
+            self.run_admin(args);
+        }
+    }
+
+    fn app_rules_list(&mut self, ui: &mut Ui, own_curve: [BandSettings; NB_BANDS]) {
+        let seen = self.app_eq.seen();
+        let mut remove = None;
+        for (i, r) in self.app_rules.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                let state = self.app_eq.state(&r.exe, &seen);
+                let (dot, text) = match state {
+                    AppState::Applied => (accent(), "réglage appliqué"),
+                    AppState::Searching => (TEXT_MUTED, "reconnaissance du son…"),
+                    AppState::Quiet => (BORDER_STRONG, "ne joue pas de son"),
+                };
+                let (d, _) = ui.allocate_exact_size(vec2(10.0, 28.0), Sense::hover());
+                ui.painter().circle_filled(d.center(), 4.0, dot);
+                // Colonnes fixes : les menus restent alignés d'une appli à l'autre.
+                ui.allocate_ui_with_layout(vec2(190.0, 28.0), Layout::left_to_right(Align::Center), |ui| {
+                    ui.set_min_width(190.0);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(crate::loopback::app_name(&r.exe))
+                                .font(semibold(13.5))
+                                .color(TEXT),
+                        )
+                        .truncate(),
+                    )
+                    .on_hover_text(format!("{}.exe", r.exe));
+                });
+                preset_combo(ui, ("app-preset", i), r, own_curve);
+                if widgets::icon_button(ui, icon::X, false, "Retirer ce réglage").clicked() {
+                    remove = Some(i);
+                }
+                ui.add_space(6.0);
+                ui.label(RichText::new(text).size(12.0).color(TEXT_FAINT));
+            });
+            ui.add_space(4.0);
+        }
+        if let Some(i) = remove {
+            self.app_rules.remove(i);
+        }
+
+        // Les applis qui ont du son ouvert et pas encore de réglage : un clic pour les ajouter.
+        let mut free: Vec<&str> = Vec::new();
+        for a in &seen {
+            let known = |e: &str| e.eq_ignore_ascii_case(&a.exe);
+            if !self.app_rules.iter().any(|r| known(&r.exe)) && !free.iter().any(|e| known(e)) {
+                free.push(&a.exe);
+            }
+        }
+        if !self.app_rules.is_empty() {
+            ui.add_space(8.0);
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            section_label(ui, "Ajouter");
+            ui.add_space(4.0);
+            for exe in &free {
+                if widgets::chip(ui, &format!("+  {}", crate::loopback::app_name(exe)), false)
+                    .on_hover_text(format!("{exe}.exe"))
+                    .clicked()
+                {
+                    let p = &presets::MUSIC[0];
+                    self.app_rules.push(AppRule {
+                        exe: exe.to_string(),
+                        preset: p.name.into(),
+                        bands: p.bands(),
+                    });
+                }
+            }
+            if free.is_empty() {
+                ui.label(
+                    RichText::new("lance une appli qui joue du son, elle apparaîtra ici")
+                        .size(12.5)
+                        .color(TEXT_FAINT),
+                );
+            }
+        });
+        // La liste vit toute seule (applis lancées, fermées, reconnues).
+        ui.ctx().request_repaint_after(Duration::from_millis(500));
     }
 
     /// Lance une vérification en arrière-plan (`manual` : on affichera "à jour" ou l'erreur).
@@ -2280,15 +2526,35 @@ impl MixerApp {
     }
 
     fn notices(&mut self, ui: &mut Ui) {
-        if self.update_available && !self.system.is_empty() {
+        if self.update_available
+            && let Some(s) = self.system.first()
+        {
+            let args = vec![
+                "--apo-install".to_string(),
+                if s.capture { "Capture" } else { "Render" }.to_string(),
+                s.guid.clone(),
+                system::built_dll().to_string_lossy().to_string(),
+            ];
+            let busy = self.system_job.is_some();
             widgets::notice(
                 ui,
                 icon::ARROW_COUNTER_CLOCKWISE,
                 accent(),
-                "Nouvelle version de l'APO disponible (effets de voix, soundboard). Ouvre Intégration \
-                 Windows et clique « Mettre à jour » sur un de tes périphériques.",
+                if busy {
+                    "Valide la fenêtre Windows (UAC)… le son va se couper une seconde."
+                } else {
+                    "La partie de Mixeur branchée dans Windows a une nouvelle version. Windows \
+                     demandera ton autorisation et le son se coupera une seconde."
+                },
             );
             ui.add_space(6.0);
+            if !busy
+                && widgets::primary_button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Mettre à jour", true)
+                    .clicked()
+            {
+                self.run_admin(args);
+            }
+            ui.add_space(10.0);
         }
         if let Some(e) = &self.engine {
             for err in e
@@ -2643,8 +2909,11 @@ impl eframe::App for MixerApp {
             }
         }
         for s in &mut self.system {
-            s.sync(dt);
+            s.sync(dt, self.app_eq.is_active(&s.guid));
         }
+        self.app_eq
+            .set_outputs(self.system.iter().filter_map(SysStrip::output).collect());
+        self.app_eq.set_rules(&self.app_rules);
         let mic_guid = self
             .system
             .iter()
@@ -2759,6 +3028,19 @@ impl eframe::App for MixerApp {
                                 .show(ui, |ui| ch.eq_editor(ui, Some("APO")));
                         });
                     }
+                    // Debug seulement (MIXEUR_PAGE=7) : l'égaliseur par application, avec des exemples.
+                    7 if cfg!(debug_assertions) => {
+                        if self.app_rules.is_empty() {
+                            for (exe, name) in [("FortniteClient-Win64-Shipping", "Jeu · pas"), ("Spotify", "Hi-Fi")] {
+                                self.app_rules.push(AppRule {
+                                    exe: exe.into(),
+                                    preset: name.into(),
+                                    bands: default_bands(),
+                                });
+                            }
+                        }
+                        self.app_eq_card(ui);
+                    }
                     // Debug seulement (MIXEUR_PAGE=3) : la page Micro avec un faux micro, pour la mise en page.
                     3 if cfg!(debug_assertions) => {
                         let mut v = VoiceSettings {
@@ -2816,6 +3098,7 @@ impl eframe::App for MixerApp {
                             .inner_margin(Margin::same(16))
                             .show(ui, |ui| ch.eq_editor(ui, tag));
                     }
+                    self.app_eq_card(ui);
                 });
             });
 

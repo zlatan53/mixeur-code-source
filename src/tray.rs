@@ -206,18 +206,20 @@ impl Drop for Tray {
     }
 }
 
-/// Demande au Mixeur en cours (s'il y en a un) de quitter, et attend qu'il soit parti (5 s max).
+/// Demande au Mixeur en cours de quitter, et attend qu'il soit parti (8 s max). S'il y en a
+/// plusieurs (les mises à jour jusqu'à la 0.1.3 pouvaient en lancer deux), tous sont fermés.
 pub fn quit_existing() {
     unsafe {
-        let Ok(h) = FindWindowW(CLASS, PCWSTR::null()) else {
-            return;
-        };
-        let _ = PostMessageW(Some(h), WM_COMMAND, WPARAM(ID_QUIT), LPARAM(0));
-        for _ in 0..50 {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            if FindWindowW(CLASS, PCWSTR::null()).is_err() {
-                break;
+        let mut asked = HWND::default();
+        for _ in 0..80 {
+            let Ok(h) = FindWindowW(CLASS, PCWSTR::null()) else {
+                return;
+            };
+            if h != asked {
+                let _ = PostMessageW(Some(h), WM_COMMAND, WPARAM(ID_QUIT), LPARAM(0));
+                asked = h;
             }
+            std::thread::sleep(std::time::Duration::from_millis(100));
         }
     }
 }

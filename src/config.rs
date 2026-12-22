@@ -65,6 +65,9 @@ pub struct AppConfig {
     /// Pas de rappel de mise à jour avant ce moment ("Plus tard").
     #[serde(default)]
     pub update_remind_at: u64,
+    /// Égaliseur par application.
+    #[serde(default)]
+    pub app_rules: Vec<crate::appeq::AppRule>,
 }
 
 fn yes() -> bool {

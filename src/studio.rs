@@ -108,14 +108,6 @@ fn display_name(path: &std::path::Path) -> String {
         .unwrap_or_else(|| "Son".into())
 }
 
-fn pretty_exe(exe: &str) -> String {
-    let mut c = exe.chars();
-    match c.next() {
-        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-        None => String::new(),
-    }
-}
-
 impl Studio {
     pub fn new(cfg: &StudioConfig, ctx: &egui::Context) -> Studio {
         let feed = MicFeed::new(cfg.board_mic, cfg.board_monitor, cfg.share_volume);
@@ -1365,7 +1357,7 @@ fn app_tile(ui: &mut Ui, exe: &str, running: bool, playing: bool, on: &mut bool)
                 );
                 ui.vertical(|ui| {
                     ui.label(
-                        RichText::new(pretty_exe(exe))
+                        RichText::new(loopback::app_name(exe))
                             .font(semibold(13.0))
                             .color(if running { TEXT } else { TEXT_FAINT }),
                     );

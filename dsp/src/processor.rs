@@ -217,3 +217,42 @@ mod tests {
         assert!((peak - 0.398).abs() < 0.03, "crête {peak}");
     }
 }
+
+#[cfg(test)]
+mod silence {
+    use super::*;
+    use crate::shared::ApoSettings;
+
+    /// Du son fort, puis le silence : quel que soit le réglage, la sortie doit retomber à rien.
+    /// Un filtre qui continuerait à "sonner" tout seul s'entendrait comme un bip.
+    #[test]
+    fn nothing_rings_after_the_sound_stops() {
+        for band in 0..NB_BANDS {
+            for gain in [-18.0, 18.0] {
+                for q in [0.1, 0.707, 10.0] {
+                    let p = SharedBlock::boxed();
+                    let mut s = ApoSettings::default();
+                    s.bands[band].enabled = true;
+                    s.bands[band].gain_db = gain;
+                    s.bands[band].q = q;
+                    p.init(&s);
+                    let mut proc = Processor::new(48_000.0);
+                    let mut x = 1u32;
+                    let mut last = 0f32;
+                    for k in 0..400 {
+                        let mut buf = [0f32; 960];
+                        if k < 100 {
+                            for v in &mut buf {
+                                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                                *v = (x >> 8) as f32 / 8_388_608.0 - 1.0;
+                            }
+                        }
+                        unsafe { proc.process(&p, buf.as_ptr(), buf.as_mut_ptr(), 480, 2) };
+                        last = buf.iter().fold(0.0, |m, v| m.max(v.abs()));
+                    }
+                    assert!(last < 1e-7, "bande {band}, {gain} dB, Q {q} : reste {last:e}");
+                }
+            }
+        }
+    }
+}

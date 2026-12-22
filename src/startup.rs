@@ -145,6 +145,7 @@ pub fn disable() -> std::io::Result<()> {
 /// (chaque `cargo run --release` la remplace), et retire une ancienne inscription qui
 /// pointait vers le dossier de compilation (celle que Defender bloquait).
 pub fn maintain() {
+    std::thread::spawn(crate::install::clean_old_payloads);
     if let Some(v) = run_value() {
         let temp = std::env::temp_dir().to_string_lossy().to_lowercase();
         if v.to_lowercase().contains(&temp) {

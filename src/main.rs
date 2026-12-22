@@ -1,6 +1,7 @@
 // Pas de fenêtre console derrière l'appli en mode release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod appeq;
 mod config;
 mod dsp;
 mod engine;
@@ -29,17 +30,80 @@ use eframe::egui;
 
 /// Un seul Mixeur à la fois : s'il tourne déjà (caché dans l'icône), on l'affiche et on s'arrête.
 fn already_running() -> bool {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-    use windows::Win32::System::Threading::CreateMutexW;
-    use windows::core::w;
     // (Debug : les captures d'écran lancent un deuxième Mixeur à côté du tien.)
     if cfg!(debug_assertions) && std::env::var_os("MIXEUR_PAGE").is_some() {
         return false;
     }
+    !claim_instance(windows::core::w!("Local\\Mixeur.Instance"), tray::activate_existing)
+}
+
+/// Prend la place de "seul Mixeur" (`true`), ou réveille celui qui l'a déjà (`false`).
+///
+/// Celui qui a la place peut ne pas encore répondre (il démarre, son icône n'existe pas) ou être
+/// en train de se fermer (mise à jour) : on attend de savoir lequel des deux, au lieu de se
+/// lancer à côté de lui.
+fn claim_instance(name: windows::core::PCWSTR, wake: impl Fn() -> bool) -> bool {
+    use windows::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
     unsafe {
         // Le mutex vit jusqu'à la fin du processus (jamais fermé exprès).
-        let _mutex = CreateMutexW(None, true, w!("Local\\Mixeur.Instance"));
-        GetLastError() == ERROR_ALREADY_EXISTS && tray::activate_existing()
+        let Ok(mutex) = CreateMutexW(None, false, name) else {
+            return true;
+        };
+        for _ in 0..80 {
+            let got = WaitForSingleObject(mutex, 100);
+            if got == WAIT_OBJECT_0 || got == WAIT_ABANDONED {
+                return true;
+            }
+            if wake() {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::claim_instance;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::time::Duration;
+    use windows::core::w;
+
+    /// Deux Mixeur lancés au même instant : un seul reste, même si le premier met du temps à
+    /// pouvoir répondre.
+    #[test]
+    fn only_one_instance_survives_a_simultaneous_start() {
+        static READY: AtomicBool = AtomicBool::new(false);
+        let winners = AtomicU32::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    let name = w!("Local\\Mixeur.Test.Simultaneous");
+                    if claim_instance(name, || READY.load(Ordering::SeqCst)) {
+                        winners.fetch_add(1, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(600));
+                        READY.store(true, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(600));
+                    }
+                });
+            }
+        });
+        assert_eq!(winners.load(Ordering::SeqCst), 1);
+    }
+
+    /// L'ancien Mixeur se ferme sans répondre (mise à jour) : le nouveau prend sa place.
+    #[test]
+    fn takes_over_when_the_previous_one_exits() {
+        let claim = || claim_instance(w!("Local\\Mixeur.Test.TakeOver"), || false);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                assert!(claim());
+                std::thread::sleep(Duration::from_millis(500));
+            });
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(claim());
+        });
     }
 }
 

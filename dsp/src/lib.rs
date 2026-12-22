@@ -6,6 +6,7 @@ pub mod denoise;
 pub mod processor;
 pub mod ring;
 pub mod shared;
+pub mod streams;
 pub mod voice;
 
 use biquad::{BandSettings, FilterKind};
