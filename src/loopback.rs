@@ -30,6 +30,7 @@ use windows::Win32::System::Threading::{
 use windows::Win32::System::Variant::VT_BLOB;
 use windows::core::{HRESULT, IUnknown, Interface, PWSTR, Ref, implement};
 
+use crate::lang::tr;
 use crate::soundboard::RATE;
 
 /// Une appli qui a une session audio ouverte.
@@ -188,12 +189,12 @@ fn activate(pid: u32, include: bool) -> Result<IAudioClient> {
         )
         .context("ActivateAudioInterfaceAsync")?;
         rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|_| anyhow!("Windows n'a pas répondu"))?;
+            .map_err(|_| anyhow!(tr("Windows n'a pas répondu")))?;
         let mut hr = HRESULT(0);
         let mut unk: Option<IUnknown> = None;
         op.GetActivateResult(&mut hr, &mut unk)?;
-        hr.ok().context("capture refusée par Windows")?;
-        Ok(unk.ok_or_else(|| anyhow!("pas d'interface"))?.cast()?)
+        hr.ok().context(tr("capture refusée par Windows"))?;
+        Ok(unk.ok_or_else(|| anyhow!(tr("pas d'interface")))?.cast()?)
     }
 }
 

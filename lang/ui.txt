@@ -1,0 +1,1488 @@
+# Traductions de Mixeur. Un bloc par texte, séparés par une ligne vide :
+#   français (la clé, exactement comme dans le code), anglais, espagnol, allemand, italien, portugais.
+# {} = une valeur ; {0} {1} si l'ordre doit changer. \n = retour à la ligne.
+# `cargo test lang` vérifie qu'il ne manque rien.
+
+Réglages
+Settings
+Ajustes
+Einstellungen
+Impostazioni
+Configurações
+
+Langue
+Language
+Idioma
+Sprache
+Lingua
+Idioma
+
+Automatique ({})
+Automatic ({})
+Automático ({})
+Automatisch ({})
+Automatica ({})
+Automático ({})
+
+Couleur de Mixeur
+Mixeur color
+Color de Mixeur
+Farbe von Mixeur
+Colore di Mixeur
+Cor do Mixeur
+
+Couleur personnalisée
+Custom color
+Color personalizado
+Eigene Farbe
+Colore personalizzato
+Cor personalizada
+
+Lancer Mixeur au démarrage de Windows
+Start Mixeur with Windows
+Iniciar Mixeur con Windows
+Mixeur mit Windows starten
+Avvia Mixeur con Windows
+Iniciar o Mixeur com o Windows
+
+Il démarre caché, dans la zone de notification : soundboard, raccourcis et son partagé sont prêts sans rien ouvrir.
+It starts hidden in the notification area: soundboard, shortcuts and shared audio are ready without opening anything.
+Se inicia oculto en el área de notificación: soundboard, atajos y sonido compartido listos sin abrir nada.
+Startet versteckt im Infobereich: Soundboard, Tastenkürzel und geteilter Ton sind sofort bereit.
+Si avvia nascosto nell'area di notifica: soundboard, scorciatoie e audio condiviso pronti senza aprire nulla.
+Inicia oculto na área de notificação: soundboard, atalhos e som compartilhado prontos sem abrir nada.
+
+Impossible : {}
+Failed: {}
+Error: {}
+Fehlgeschlagen: {}
+Impossibile: {}
+Falhou: {}
+
+Mixeur est installé dans {} : c'est cette copie qui démarre avec Windows. Elle se met à jour toute seule à chaque nouvelle version que tu lances.
+Mixeur is installed in {}: this is the copy that starts with Windows. It updates itself with every new version you run.
+Mixeur está instalado en {}: esta es la copia que se inicia con Windows. Se actualiza sola con cada versión nueva que abras.
+Mixeur ist in {} installiert: Diese Kopie startet mit Windows. Sie aktualisiert sich mit jeder neuen Version, die du startest.
+Mixeur è installato in {}: è questa la copia che si avvia con Windows. Si aggiorna da sola a ogni nuova versione che apri.
+O Mixeur está instalado em {}: é esta cópia que inicia com o Windows. Ela se atualiza sozinha a cada nova versão que você abrir.
+
+Fermer = garder Mixeur dans la zone de notification
+Close = keep Mixeur in the notification area
+Cerrar = mantener Mixeur en el área de notificación
+Schließen = Mixeur im Infobereich behalten
+Chiudi = lascia Mixeur nell'area di notifica
+Fechar = manter o Mixeur na área de notificação
+
+La croix cache la fenêtre au lieu de quitter. Pour vraiment quitter : clic droit sur l'icône → Quitter Mixeur.
+The X hides the window instead of quitting. To really quit: right-click the icon → Quit Mixeur.
+La X oculta la ventana en vez de salir. Para salir de verdad: clic derecho en el icono → Salir de Mixeur.
+Das X versteckt das Fenster, statt zu beenden. Zum Beenden: Rechtsklick auf das Symbol → Mixeur beenden.
+La X nasconde la finestra invece di uscire. Per uscire davvero: clic destro sull'icona → Esci da Mixeur.
+O X oculta a janela em vez de sair. Para sair de verdade: clique direito no ícone → Sair do Mixeur.
+
+L'icône de notification n'a pas pu être créée : la croix quitte Mixeur.
+The notification icon could not be created: the X quits Mixeur.
+No se pudo crear el icono de notificación: la X cierra Mixeur.
+Das Symbol im Infobereich konnte nicht erstellt werden: Das X beendet Mixeur.
+Impossibile creare l'icona di notifica: la X chiude Mixeur.
+Não foi possível criar o ícone de notificação: o X encerra o Mixeur.
+
+Latence du retour micro et du routage avancé
+Latency of mic monitoring and advanced routing
+Latencia del retorno de micro y del enrutamiento avanzado
+Latenz von Mikrofon-Monitoring und erweitertem Routing
+Latenza del ritorno microfono e del routing avanzato
+Latência do retorno do microfone e do roteamento avançado
+
+Plus bas = plus réactif, mais risque de craquements. Sans effet sur l'APO.
+Lower = more responsive, but may crackle. No effect on the APO.
+Más bajo = más rápido, pero puede crepitar. No afecta al APO.
+Niedriger = schneller, kann aber knistern. Keine Auswirkung auf das APO.
+Più basso = più reattivo, ma può gracchiare. Nessun effetto sull'APO.
+Mais baixo = mais rápido, mas pode estalar. Não afeta o APO.
+
+Mises à jour
+Updates
+Actualizaciones
+Updates
+Aggiornamenti
+Atualizações
+
+Version {}
+Version {}
+Versión {}
+Version {}
+Versione {}
+Versão {}
+
+Vérifier maintenant
+Check now
+Buscar ahora
+Jetzt suchen
+Controlla ora
+Verificar agora
+
+Tu as la dernière version.
+You have the latest version.
+Tienes la última versión.
+Du hast die neueste Version.
+Hai l'ultima versione.
+Você tem a versão mais recente.
+
+La version {} est disponible (bouton en haut à droite).
+Version {} is available (button at the top right).
+La versión {} está disponible (botón arriba a la derecha).
+Version {} ist verfügbar (Schaltfläche oben rechts).
+La versione {} è disponibile (pulsante in alto a destra).
+A versão {} está disponível (botão no canto superior direito).
+
+Vérifier automatiquement (au lancement, puis toutes les 6 heures)
+Check automatically (at startup, then every 6 hours)
+Buscar automáticamente (al iniciar y luego cada 6 horas)
+Automatisch suchen (beim Start, dann alle 6 Stunden)
+Controlla automaticamente (all'avvio, poi ogni 6 ore)
+Verificar automaticamente (ao iniciar e depois a cada 6 horas)
+
+Mixeur {} est disponible : clique pour l'installer
+Mixeur {} is available: click to install it
+Mixeur {} está disponible: haz clic para instalarlo
+Mixeur {} ist verfügbar: zum Installieren klicken
+Mixeur {} è disponibile: clicca per installarlo
+Mixeur {} disponível: clique para instalar
+
+Téléchargement de Mixeur {}…
+Downloading Mixeur {}…
+Descargando Mixeur {}…
+Mixeur {} wird heruntergeladen…
+Download di Mixeur {}…
+Baixando o Mixeur {}…
+
+Installation de la mise à jour…
+Installing the update…
+Instalando la actualización…
+Update wird installiert…
+Installazione dell'aggiornamento…
+Instalando a atualização…
+
+Mise à jour disponible
+Update available
+Actualización disponible
+Update verfügbar
+Aggiornamento disponibile
+Atualização disponível
+
+Mixeur {} est prêt. Tu as la version {}.
+Mixeur {} is ready. You have version {}.
+Mixeur {} está listo. Tienes la versión {}.
+Mixeur {} ist bereit. Du hast Version {}.
+Mixeur {} è pronto. Hai la versione {}.
+O Mixeur {} está pronto. Você tem a versão {}.
+
+Nouveautés
+What's new
+Novedades
+Neuigkeiten
+Novità
+Novidades
+
+Tes réglages sont gardés. Mixeur se ferme quelques secondes puis se relance tout seul.
+Your settings are kept. Mixeur closes for a few seconds, then restarts by itself.
+Tus ajustes se conservan. Mixeur se cierra unos segundos y se reinicia solo.
+Deine Einstellungen bleiben erhalten. Mixeur schließt sich kurz und startet dann von selbst neu.
+Le tue impostazioni restano. Mixeur si chiude per qualche secondo e poi si riavvia da solo.
+Suas configurações são mantidas. O Mixeur fecha por alguns segundos e reinicia sozinho.
+
+Mettre à jour
+Update
+Actualizar
+Aktualisieren
+Aggiorna
+Atualizar
+
+Plus tard
+Later
+Más tarde
+Später
+Più tardi
+Mais tarde
+
+On te le rappellera dans 4 heures
+You will be reminded in 4 hours
+Te lo recordaremos en 4 horas
+Du wirst in 4 Stunden erinnert
+Te lo ricorderemo tra 4 ore
+Você será lembrado em 4 horas
+
+Téléchargement de Mixeur {} et vérification de sa signature…
+Downloading Mixeur {} and checking its signature…
+Descargando Mixeur {} y comprobando su firma…
+Mixeur {} wird heruntergeladen und die Signatur geprüft…
+Download di Mixeur {} e verifica della firma…
+Baixando o Mixeur {} e verificando a assinatura…
+
+Installation de la mise à jour : Mixeur va se fermer puis se relancer tout seul.
+Installing the update: Mixeur will close and restart by itself.
+Instalando la actualización: Mixeur se cerrará y se reiniciará solo.
+Update wird installiert: Mixeur schließt sich und startet von selbst neu.
+Installazione dell'aggiornamento: Mixeur si chiuderà e si riavvierà da solo.
+Instalando a atualização: o Mixeur vai fechar e reiniciar sozinho.
+
+Mise à jour impossible : {}
+Update failed: {}
+Error al actualizar: {}
+Update fehlgeschlagen: {}
+Aggiornamento non riuscito: {}
+Falha na atualização: {}
+
+erreur interne
+internal error
+error interno
+interner Fehler
+errore interno
+erro interno
+
+Erreur interne.
+Internal error.
+Error interno.
+Interner Fehler.
+Errore interno.
+Erro interno.
+
+seules les adresses https sont acceptées
+only https addresses are accepted
+solo se aceptan direcciones https
+nur https-Adressen sind erlaubt
+sono accettati solo indirizzi https
+somente endereços https são aceitos
+
+WinHTTP indisponible
+WinHTTP is not available
+WinHTTP no disponible
+WinHTTP nicht verfügbar
+WinHTTP non disponibile
+WinHTTP indisponível
+
+connexion à {} impossible
+cannot connect to {}
+no se puede conectar con {}
+keine Verbindung zu {}
+impossibile connettersi a {}
+não foi possível conectar a {}
+
+pas de connexion Internet ? ({})
+no Internet connection? ({})
+¿sin conexión a Internet? ({})
+keine Internetverbindung? ({})
+nessuna connessione a Internet? ({})
+sem conexão com a Internet? ({})
+
+pas de réponse de {} ({})
+no answer from {} ({})
+sin respuesta de {} ({})
+keine Antwort von {} ({})
+nessuna risposta da {} ({})
+sem resposta de {} ({})
+
+GitHub a répondu {}
+GitHub answered {}
+GitHub respondió {}
+GitHub antwortete {}
+GitHub ha risposto {}
+O GitHub respondeu {}
+
+réponse illisible ({})
+unreadable answer ({})
+respuesta ilegible ({})
+unlesbare Antwort ({})
+risposta illeggibile ({})
+resposta ilegível ({})
+
+la version {} est incomplète (installateur ou signature manquant)
+version {} is incomplete (installer or signature missing)
+la versión {} está incompleta (falta el instalador o la firma)
+Version {} ist unvollständig (Installer oder Signatur fehlt)
+la versione {} è incompleta (manca l'installer o la firma)
+a versão {} está incompleta (falta o instalador ou a assinatura)
+
+téléchargement impossible (réponses {} / {})
+download failed (answers {} / {})
+error de descarga (respuestas {} / {})
+Download fehlgeschlagen (Antworten {} / {})
+download non riuscito (risposte {} / {})
+falha no download (respostas {} / {})
+
+la mise à jour téléchargée n'est pas signée avec ta clé : elle est refusée par sécurité.
+the downloaded update does not carry a valid Mixeur signature: it was rejected for your safety.
+la actualización descargada no tiene una firma válida de Mixeur: se rechazó por seguridad.
+das heruntergeladene Update hat keine gültige Mixeur-Signatur: Es wurde zur Sicherheit abgelehnt.
+l'aggiornamento scaricato non ha una firma Mixeur valida: è stato rifiutato per sicurezza.
+a atualização baixada não tem uma assinatura válida do Mixeur: foi recusada por segurança.
+
+lancement de la mise à jour impossible : {}
+cannot start the update: {}
+no se puede iniciar la actualización: {}
+Update kann nicht gestartet werden: {}
+impossibile avviare l'aggiornamento: {}
+não foi possível iniciar a atualização: {}
+
+Mise à jour de Mixeur disponible
+Mixeur update available
+Actualización de Mixeur disponible
+Mixeur-Update verfügbar
+Aggiornamento di Mixeur disponibile
+Atualização do Mixeur disponível
+
+Mixeur {} est prêt. Clique ici pour l'installer, ça prend quelques secondes.
+Mixeur {} is ready. Click here to install it, it takes a few seconds.
+Mixeur {} está listo. Haz clic aquí para instalarlo, tarda unos segundos.
+Mixeur {} ist bereit. Klicke hier zum Installieren, es dauert nur ein paar Sekunden.
+Mixeur {} è pronto. Clicca qui per installarlo, bastano pochi secondi.
+O Mixeur {} está pronto. Clique aqui para instalar, leva alguns segundos.
+
+Mixeur tourne toujours
+Mixeur is still running
+Mixeur sigue activo
+Mixeur läuft weiter
+Mixeur è ancora attivo
+O Mixeur continua ativo
+
+Ta soundboard et ses raccourcis restent actifs. Clique sur l'icône pour rouvrir Mixeur.
+Your soundboard and its shortcuts stay active. Click the icon to open Mixeur again.
+Tu soundboard y sus atajos siguen activos. Haz clic en el icono para volver a abrir Mixeur.
+Dein Soundboard und die Tastenkürzel bleiben aktiv. Klicke auf das Symbol, um Mixeur wieder zu öffnen.
+La soundboard e le scorciatoie restano attive. Clicca sull'icona per riaprire Mixeur.
+Sua soundboard e os atalhos continuam ativos. Clique no ícone para reabrir o Mixeur.
+
+Ouvrir Mixeur
+Open Mixeur
+Abrir Mixeur
+Mixeur öffnen
+Apri Mixeur
+Abrir o Mixeur
+
+Arrêter les sons
+Stop all sounds
+Detener los sonidos
+Sounds stoppen
+Ferma i suoni
+Parar os sons
+
+Quitter Mixeur
+Quit Mixeur
+Salir de Mixeur
+Mixeur beenden
+Esci da Mixeur
+Sair do Mixeur
+
+Réduire
+Minimize
+Minimizar
+Minimieren
+Riduci a icona
+Minimizar
+
+Restaurer
+Restore
+Restaurar
+Wiederherstellen
+Ripristina
+Restaurar
+
+Agrandir
+Maximize
+Maximizar
+Maximieren
+Ingrandisci
+Maximizar
+
+Fermer
+Close
+Cerrar
+Schließen
+Chiudi
+Fechar
+
+Console
+Console
+Consola
+Konsole
+Console
+Console
+
+Micro
+Mic
+Micro
+Mikro
+Microfono
+Microfone
+
+Soundboard
+Soundboard
+Soundboard
+Soundboard
+Soundboard
+Soundboard
+
+Intégration Windows
+Windows integration
+Integración con Windows
+Windows-Integration
+Integrazione con Windows
+Integração com o Windows
+
+Intégration Windows (APO)
+Windows integration (APO)
+Integración con Windows (APO)
+Windows-Integration (APO)
+Integrazione con Windows (APO)
+Integração com o Windows (APO)
+
+APO : aucun périphérique
+APO: no device
+APO: ningún dispositivo
+APO: kein Gerät
+APO: nessun dispositivo
+APO: nenhum dispositivo
+
+APO : 1 périphérique
+APO: 1 device
+APO: 1 dispositivo
+APO: 1 Gerät
+APO: 1 dispositivo
+APO: 1 dispositivo
+
+APO : {} périphériques
+APO: {} devices
+APO: {} dispositivos
+APO: {} Geräte
+APO: {} dispositivi
+APO: {} dispositivos
+
+retour micro actif · latence {} ms
+mic monitoring on · latency {} ms
+retorno de micro activo · latencia {} ms
+Mikrofon-Monitoring aktiv · Latenz {} ms
+ritorno microfono attivo · latenza {} ms
+retorno do microfone ativo · latência {} ms
+
+routage avancé · {} flux · latence {} ms · trous {}
+advanced routing · {} streams · latency {} ms · dropouts {}
+enrutamiento avanzado · {} flujos · latencia {} ms · cortes {}
+erweitertes Routing · {} Streams · Latenz {} ms · Aussetzer {}
+routing avanzato · {} flussi · latenza {} ms · interruzioni {}
+roteamento avançado · {} fluxos · latência {} ms · falhas {}
+
+moteur de routage à l'arrêt (rien ne l'utilise)
+routing engine stopped (nothing uses it)
+motor de enrutamiento detenido (nada lo usa)
+Routing-Engine gestoppt (wird nicht genutzt)
+motore di routing fermo (nessuno lo usa)
+motor de roteamento parado (nada o usa)
+
+Terminé. Le service audio de Windows a redémarré.
+Done. The Windows audio service has restarted.
+Listo. El servicio de audio de Windows se ha reiniciado.
+Fertig. Der Windows-Audiodienst wurde neu gestartet.
+Fatto. Il servizio audio di Windows è stato riavviato.
+Pronto. O serviço de áudio do Windows foi reiniciado.
+
+Échec (voir install.log).
+Failed (see install.log).
+Error (consulta install.log).
+Fehlgeschlagen (siehe install.log).
+Non riuscito (vedi install.log).
+Falhou (veja install.log).
+
+élévation refusée ou impossible
+administrator permission denied or unavailable
+permiso de administrador denegado o no disponible
+Administratorrechte verweigert oder nicht verfügbar
+autorizzazione di amministratore negata o non disponibile
+permissão de administrador negada ou indisponível
+
+processus admin introuvable
+administrator process not found
+no se encuentra el proceso de administrador
+Administratorprozess nicht gefunden
+processo amministratore non trovato
+processo de administrador não encontrado
+
+Mixeur se branche directement dans le moteur audio de Windows (APO) : le son du périphérique est traité sans détour, sans câble virtuel et sans latence ajoutée. Les effets du fabricant (Realtek, Nahimic) sont mis en pause sur ce périphérique, et restaurés à l'identique quand tu désactives.
+Mixeur plugs straight into the Windows audio engine (APO): the device's sound is processed directly, with no virtual cable and no added latency. The manufacturer's effects (Realtek, Nahimic) are paused on this device and restored exactly as they were when you disable it.
+Mixeur se conecta directamente al motor de audio de Windows (APO): el sonido del dispositivo se procesa sin rodeos, sin cable virtual y sin latencia añadida. Los efectos del fabricante (Realtek, Nahimic) se pausan en este dispositivo y se restauran tal cual al desactivarlo.
+Mixeur klinkt sich direkt in die Windows-Audio-Engine ein (APO): Der Ton des Geräts wird ohne Umweg verarbeitet, ohne virtuelles Kabel und ohne zusätzliche Latenz. Die Effekte des Herstellers (Realtek, Nahimic) pausieren auf diesem Gerät und werden beim Deaktivieren exakt wiederhergestellt.
+Mixeur si collega direttamente al motore audio di Windows (APO): il suono del dispositivo viene elaborato senza passaggi intermedi, senza cavo virtuale e senza latenza aggiunta. Gli effetti del produttore (Realtek, Nahimic) vengono sospesi su questo dispositivo e ripristinati identici quando lo disattivi.
+O Mixeur se conecta direto ao motor de áudio do Windows (APO): o som do dispositivo é processado sem desvios, sem cabo virtual e sem latência adicional. Os efeitos do fabricante (Realtek, Nahimic) ficam pausados neste dispositivo e são restaurados exatamente como eram quando você desativa.
+
+Une fois activé, le périphérique apparaît dans le groupe « Windows » de la console : son EQ, son gain et son mute s'appliquent à tout le son de Windows, et restent actifs même quand Mixeur est fermé.
+Once enabled, the device appears in the "Windows" group of the console: its EQ, gain and mute apply to all Windows sound, and stay active even when Mixeur is closed.
+Una vez activado, el dispositivo aparece en el grupo «Windows» de la consola: su EQ, su ganancia y su silencio se aplican a todo el sonido de Windows y siguen activos aunque cierres Mixeur.
+Nach dem Aktivieren erscheint das Gerät in der Gruppe „Windows“ der Konsole: EQ, Pegel und Stummschaltung gelten für den gesamten Windows-Ton und bleiben auch bei geschlossenem Mixeur aktiv.
+Una volta attivato, il dispositivo appare nel gruppo «Windows» della console: EQ, guadagno e muto si applicano a tutto il suono di Windows e restano attivi anche a Mixeur chiuso.
+Depois de ativado, o dispositivo aparece no grupo “Windows” do console: EQ, ganho e mudo valem para todo o som do Windows e continuam ativos mesmo com o Mixeur fechado.
+
+Sorties
+Outputs
+Salidas
+Ausgänge
+Uscite
+Saídas
+
+Micros
+Microphones
+Micrófonos
+Mikrofone
+Microfoni
+Microfones
+
+Désactiver
+Disable
+Desactivar
+Deaktivieren
+Disattiva
+Desativar
+
+Activer
+Enable
+Activar
+Aktivieren
+Attiva
+Ativar
+
+Installe la nouvelle version de l'APO compilée avec Mixeur.
+Installs the new version of the APO that comes with Mixeur.
+Instala la nueva versión del APO incluida con Mixeur.
+Installiert die neue APO-Version, die mit Mixeur geliefert wird.
+Installa la nuova versione dell'APO inclusa in Mixeur.
+Instala a nova versão do APO que vem com o Mixeur.
+
+Valide la fenêtre Windows (UAC)… le son va se couper une seconde.
+Accept the Windows prompt (UAC)… the sound will cut out for a second.
+Acepta la ventana de Windows (UAC)… el sonido se cortará un segundo.
+Bestätige das Windows-Fenster (UAC)… der Ton setzt kurz aus.
+Accetta la finestra di Windows (UAC)… l'audio si interromperà per un secondo.
+Aceite a janela do Windows (UAC)… o som vai cortar por um segundo.
+
+Dernier signe de vie de l'APO : il y a {} s
+Last sign of life from the APO: {} s ago
+Última señal del APO: hace {} s
+Letztes Lebenszeichen des APO: vor {} s
+Ultimo segnale dell'APO: {} s fa
+Último sinal do APO: há {} s
+
+L'APO n'a encore jamais été chargé par Windows.
+The APO has never been loaded by Windows yet.
+Windows aún no ha cargado nunca el APO.
+Das APO wurde von Windows noch nie geladen.
+L'APO non è ancora mai stato caricato da Windows.
+O APO ainda nunca foi carregado pelo Windows.
+
+La partie de Mixeur branchée dans Windows a une nouvelle version. Windows demandera ton autorisation et le son se coupera une seconde.
+The part of Mixeur that plugs into Windows has a new version. Windows will ask for permission and the sound will cut out for a second.
+La parte de Mixeur conectada a Windows tiene una nueva versión. Windows pedirá permiso y el sonido se cortará un segundo.
+Der in Windows eingeklinkte Teil von Mixeur hat eine neue Version. Windows fragt nach deiner Erlaubnis und der Ton setzt kurz aus.
+La parte di Mixeur collegata a Windows ha una nuova versione. Windows chiederà l'autorizzazione e l'audio si interromperà per un secondo.
+A parte do Mixeur conectada ao Windows tem uma nova versão. O Windows pedirá permissão e o som vai cortar por um segundo.
+
+« {} » capture ce que joue « {} » et y est renvoyée : tu entends le son en double. Coupe {} sur cette entrée, ou passe par un câble virtuel.
+"{}" captures what "{}" plays and is sent back to it: you hear the sound twice. Turn off {} on this input, or use a virtual cable.
+«{}» captura lo que suena en «{}» y vuelve a enviarse ahí: oyes el sonido doble. Desactiva {} en esta entrada o usa un cable virtual.
+„{}“ nimmt auf, was „{}“ abspielt, und wird dorthin zurückgeschickt: Du hörst den Ton doppelt. Schalte {} an diesem Eingang aus oder nutze ein virtuelles Kabel.
+«{}» cattura ciò che suona «{}» e vi viene rimandato: senti l'audio doppio. Disattiva {} su questo ingresso o usa un cavo virtuale.
+“{}” captura o que “{}” toca e é enviada de volta: você ouve o som duplicado. Desligue {} nesta entrada ou use um cabo virtual.
+
+Commence par brancher Mixeur sur tes périphériques : bouton Windows en haut à droite (Intégration Windows), puis Activer sur ton casque et ton micro.
+Start by plugging Mixeur into your devices: Windows button at the top right (Windows integration), then Enable on your headphones and your mic.
+Empieza conectando Mixeur a tus dispositivos: botón de Windows arriba a la derecha (Integración con Windows) y luego Activar en tus auriculares y tu micro.
+Verbinde Mixeur zuerst mit deinen Geräten: Windows-Schaltfläche oben rechts (Windows-Integration), dann Aktivieren bei Kopfhörer und Mikrofon.
+Inizia collegando Mixeur ai tuoi dispositivi: pulsante Windows in alto a destra (Integrazione con Windows), poi Attiva su cuffie e microfono.
+Comece conectando o Mixeur aos seus dispositivos: botão do Windows no canto superior direito (Integração com o Windows) e depois Ativar no fone e no microfone.
+
+Traités par l'APO, même Mixeur fermé
+Processed by the APO, even with Mixeur closed
+Procesados por el APO, incluso con Mixeur cerrado
+Vom APO verarbeitet, auch bei geschlossenem Mixeur
+Elaborati dall'APO, anche a Mixeur chiuso
+Processados pelo APO, mesmo com o Mixeur fechado
+
+Routage avancé
+Advanced routing
+Enrutamiento avanzado
+Erweitertes Routing
+Routing avanzato
+Roteamento avançado
+
+Table de mixage façon Voicemeeter : envoyer un périphérique vers un autre (câble virtuel, double sortie…). Inutile pour l'EQ, les effets et la soundboard.
+Mixing desk in the style of Voicemeeter: send one device to another (virtual cable, dual output…). Not needed for the EQ, the effects or the soundboard.
+Mesa de mezclas al estilo Voicemeeter: envía un dispositivo a otro (cable virtual, doble salida…). No hace falta para el EQ, los efectos ni la soundboard.
+Mischpult im Stil von Voicemeeter: ein Gerät an ein anderes senden (virtuelles Kabel, zwei Ausgänge…). Für EQ, Effekte und Soundboard nicht nötig.
+Mixer in stile Voicemeeter: invia un dispositivo a un altro (cavo virtuale, doppia uscita…). Non serve per EQ, effetti e soundboard.
+Mesa de som no estilo Voicemeeter: envie um dispositivo para outro (cabo virtual, saída dupla…). Não é necessário para EQ, efeitos e soundboard.
+
+Rafraîchir les périphériques
+Refresh devices
+Actualizar dispositivos
+Geräte aktualisieren
+Aggiorna dispositivi
+Atualizar dispositivos
+
+Entrées
+Inputs
+Entradas
+Eingänge
+Ingressi
+Entradas
+
+Ce que Mixeur capte
+What Mixeur captures
+Lo que capta Mixeur
+Was Mixeur aufnimmt
+Ciò che Mixeur cattura
+O que o Mixeur capta
+
+Où Mixeur envoie le son
+Where Mixeur sends the sound
+Adónde envía el sonido Mixeur
+Wohin Mixeur den Ton sendet
+Dove Mixeur invia l'audio
+Para onde o Mixeur envia o som
+
+Entrée {}
+Input {}
+Entrada {}
+Eingang {}
+Ingresso {}
+Entrada {}
+
+{}  Entrée
+{}  Input
+{}  Entrada
+{}  Eingang
+{}  Ingresso
+{}  Entrada
+
+Ajouter une entrée (micro, câble, appli…)
+Add an input (mic, cable, app…)
+Añadir una entrada (micro, cable, app…)
+Eingang hinzufügen (Mikrofon, Kabel, App…)
+Aggiungi un ingresso (microfono, cavo, app…)
+Adicionar uma entrada (microfone, cabo, app…)
+
+ta sortie par défaut
+your default output
+tu salida predeterminada
+dein Standardausgang
+la tua uscita predefinita
+sua saída padrão
+
+Capture de sortie
+Output capture
+Captura de salida
+Ausgangsaufnahme
+Cattura uscita
+Captura de saída
+
+Capture
+Capture
+Captura
+Aufnahme
+Cattura
+Captura
+
+Capture de sortie · {}
+Output capture · {}
+Captura de salida · {}
+Ausgangsaufnahme · {}
+Cattura uscita · {}
+Captura de saída · {}
+
+Choisir…
+Choose…
+Elegir…
+Wählen…
+Scegli…
+Escolher…
+
+Aucun
+None
+Ninguno
+Keine
+Nessuno
+Nenhum
+
+Retour micro
+Mic monitoring
+Retorno de micro
+Mikrofon-Monitoring
+Ritorno microfono
+Retorno do microfone
+
+Casque
+Headphones
+Auriculares
+Kopfhörer
+Cuffie
+Fone
+
+Enceintes
+Speakers
+Altavoces
+Lautsprecher
+Casse
+Alto-falantes
+
+Clic pour renommer
+Click to rename
+Clic para renombrar
+Zum Umbenennen klicken
+Clicca per rinominare
+Clique para renomear
+
+Supprimer l'entrée
+Remove input
+Quitar entrada
+Eingang entfernen
+Rimuovi ingresso
+Remover entrada
+
+Double-clic : 0 dB
+Double-click: 0 dB
+Doble clic: 0 dB
+Doppelklick: 0 dB
+Doppio clic: 0 dB
+Clique duplo: 0 dB
+
+Envoyer vers {} ({})
+Send to {} ({})
+Enviar a {} ({})
+Senden an {} ({})
+Invia a {} ({})
+Enviar para {} ({})
+
+Réactiver le son
+Unmute
+Activar el sonido
+Ton einschalten
+Riattiva l'audio
+Ativar o som
+
+Couper le son
+Mute
+Silenciar
+Stummschalten
+Disattiva l'audio
+Silenciar
+
+Égaliseur actif (clic pour le contourner)
+Equalizer on (click to bypass it)
+Ecualizador activo (clic para omitirlo)
+Equalizer aktiv (Klick zum Umgehen)
+Equalizzatore attivo (clicca per escluderlo)
+Equalizador ativo (clique para ignorá-lo)
+
+Égaliseur contourné (clic pour l'activer)
+Equalizer bypassed (click to turn it on)
+Ecualizador omitido (clic para activarlo)
+Equalizer umgangen (Klick zum Aktivieren)
+Equalizzatore escluso (clicca per attivarlo)
+Equalizador ignorado (clique para ativá-lo)
+
+ancienne version chargée par Windows (Intégration Windows → Mettre à jour)
+old version loaded by Windows (Windows integration → Update)
+versión antigua cargada por Windows (Integración con Windows → Actualizar)
+alte Version von Windows geladen (Windows-Integration → Aktualisieren)
+vecchia versione caricata da Windows (Integrazione con Windows → Aggiorna)
+versão antiga carregada pelo Windows (Integração com o Windows → Atualizar)
+
+traite le son
+processing sound
+procesando sonido
+verarbeitet Ton
+sta elaborando l'audio
+processando som
+
+prêt, en attente de son
+ready, waiting for sound
+listo, esperando sonido
+bereit, wartet auf Ton
+pronto, in attesa di audio
+pronto, aguardando som
+
+non joignable (réactive-le dans Intégration Windows)
+not reachable (enable it again in Windows integration)
+no accesible (vuelve a activarlo en Integración con Windows)
+nicht erreichbar (in der Windows-Integration neu aktivieren)
+non raggiungibile (riattivalo in Integrazione con Windows)
+inacessível (ative novamente em Integração com o Windows)
+
+{}\nAPO Mixeur : {}
+{}\nMixeur APO: {}
+{}\nAPO de Mixeur: {}
+{}\nMixeur-APO: {}
+{}\nAPO Mixeur: {}
+{}\nAPO do Mixeur: {}
+
+Égaliseur · {}
+Equalizer · {}
+Ecualizador · {}
+Equalizer · {}
+Equalizzatore · {}
+Equalizador · {}
+
+Simple
+Simple
+Simple
+Einfach
+Semplice
+Simples
+
+Avancé
+Advanced
+Avanzado
+Erweitert
+Avanzato
+Avançado
+
+Activé
+On
+Activo
+Aktiv
+Attivo
+Ativado
+
+Contourné
+Bypassed
+Omitido
+Umgangen
+Escluso
+Ignorado
+
+Préréglages
+Presets
+Preajustes
+Presets
+Preset
+Predefinições
+
+Musique
+Music
+Música
+Musik
+Musica
+Música
+
+Général
+General
+General
+Allgemein
+Generale
+Geral
+
+Perso
+Custom
+Propio
+Eigene
+Personale
+Pessoal
+
+Ma courbe
+My curve
+Mi curva
+Meine Kurve
+La mia curva
+Minha curva
+
+Copie la courbe affichée en ce moment dans l'égaliseur du périphérique.
+Copies the curve currently shown in the device's equalizer.
+Copia la curva que se ve ahora en el ecualizador del dispositivo.
+Kopiert die Kurve, die gerade im Equalizer des Geräts angezeigt wird.
+Copia la curva mostrata ora nell'equalizzatore del dispositivo.
+Copia a curva mostrada agora no equalizador do dispositivo.
+
+Éviter la saturation
+Prevent clipping
+Evitar la saturación
+Übersteuern verhindern
+Evita la saturazione
+Evitar saturação
+
+volume baissé de {} dB pour compenser la courbe
+volume lowered by {} dB to make up for the curve
+volumen reducido {} dB para compensar la curva
+Lautstärke um {} dB gesenkt, um die Kurve auszugleichen
+volume abbassato di {} dB per compensare la curva
+volume reduzido em {} dB para compensar a curva
+
+rien à compenser pour l'instant
+nothing to make up for right now
+nada que compensar por ahora
+im Moment nichts auszugleichen
+niente da compensare per ora
+nada a compensar no momento
+
+baisse le volume d'autant que la courbe l'augmente
+lowers the volume by as much as the curve raises it
+baja el volumen tanto como la curva lo sube
+senkt die Lautstärke so weit, wie die Kurve sie anhebt
+abbassa il volume di quanto la curva lo alza
+reduz o volume tanto quanto a curva o aumenta
+
+Graves
+Bass
+Graves
+Bass
+Bassi
+Graves
+
+basses, kick, grondement
+bass, kick, rumble
+bajos, bombo, retumbo
+Bass, Kick, Grollen
+bassi, cassa, rombo
+baixo, bumbo, estrondo
+
+Bas-médiums
+Low mids
+Medios graves
+Tiefe Mitten
+Medio-bassi
+Médios-graves
+
+rondeur, son « boueux »
+warmth, "muddy" sound
+cuerpo, sonido «turbio»
+Wärme, „matschiger“ Klang
+calore, suono «impastato»
+calor, som “embolado”
+
+Médiums
+Mids
+Medios
+Mitten
+Medi
+Médios
+
+corps des voix
+body of voices
+cuerpo de las voces
+Körper der Stimmen
+corpo delle voci
+corpo das vozes
+
+Présence
+Presence
+Presencia
+Präsenz
+Presenza
+Presença
+
+clarté, voix, bruits de pas
+clarity, voices, footsteps
+claridad, voces, pasos
+Klarheit, Stimmen, Schritte
+chiarezza, voci, passi
+clareza, vozes, passos
+
+Brillance
+Brilliance
+Brillo
+Brillanz
+Brillantezza
+Brilho
+
+détails, sifflantes
+details, sibilance
+detalles, sibilancias
+Details, Zischlaute
+dettagli, sibilanti
+detalhes, sibilância
+
+Aigus
+Treble
+Agudos
+Höhen
+Alti
+Agudos
+
+air, souffle
+air, hiss
+aire, soplido
+Luftigkeit, Rauschen
+aria, fruscio
+ar, chiado
+
+Couper les très graves (sous {})
+Cut the lowest bass (below {})
+Cortar los graves extremos (por debajo de {})
+Tiefste Bässe abschneiden (unter {})
+Taglia i bassi estremi (sotto {})
+Cortar os graves extremos (abaixo de {})
+
+Couper les très aigus (au-dessus de {})
+Cut the highest treble (above {})
+Cortar los agudos extremos (por encima de {})
+Höchste Höhen abschneiden (über {})
+Taglia gli alti estremi (sopra {})
+Cortar os agudos extremos (acima de {})
+
+Active
+On
+Activa
+Aktiv
+Attiva
+Ativa
+
+Bande
+Band
+Banda
+Band
+Banda
+Banda
+
+Type
+Type
+Tipo
+Typ
+Tipo
+Tipo
+
+Fréquence
+Frequency
+Frecuencia
+Frequenz
+Frequenza
+Frequência
+
+Gain
+Gain
+Ganancia
+Gain
+Guadagno
+Ganho
+
+Remettre cette bande à zéro
+Reset this band
+Restablecer esta banda
+Dieses Band zurücksetzen
+Azzera questa banda
+Redefinir esta banda
+
+Astuce : clique sur un nombre pour le taper (ex. 2.5k, -3, 0.7), ou glisse dessus. Sur la courbe : glisse un point, molette = largeur (Q), double-clic = 0 dB.
+Tip: click a number to type it (e.g. 2.5k, -3, 0.7), or drag on it. On the curve: drag a point, wheel = width (Q), double-click = 0 dB.
+Consejo: haz clic en un número para escribirlo (p. ej. 2.5k, -3, 0.7) o arrástralo. En la curva: arrastra un punto, rueda = anchura (Q), doble clic = 0 dB.
+Tipp: Klicke auf eine Zahl, um sie einzugeben (z. B. 2.5k, -3, 0.7), oder ziehe darauf. Auf der Kurve: Punkt ziehen, Mausrad = Breite (Q), Doppelklick = 0 dB.
+Consiglio: clicca su un numero per scriverlo (es. 2.5k, -3, 0.7) o trascinalo. Sulla curva: trascina un punto, rotella = larghezza (Q), doppio clic = 0 dB.
+Dica: clique em um número para digitá-lo (ex. 2.5k, -3, 0.7) ou arraste sobre ele. Na curva: arraste um ponto, roda do mouse = largura (Q), clique duplo = 0 dB.
+
+Cloche
+Bell
+Campana
+Glocke
+Campana
+Sino
+
+Plateau grave
+Low shelf
+Estante de graves
+Low-Shelf
+Shelf bassi
+Shelf de graves
+
+Plateau aigu
+High shelf
+Estante de agudos
+High-Shelf
+Shelf alti
+Shelf de agudos
+
+Passe-haut
+High-pass
+Paso alto
+Hochpass
+Passa-alto
+Passa-alta
+
+Passe-bas
+Low-pass
+Paso bajo
+Tiefpass
+Passa-basso
+Passa-baixa
+
+Plat
+Flat
+Plano
+Neutral
+Piatto
+Plano
+
+Basses +
+Bass +
+Graves +
+Bass +
+Bassi +
+Graves +
+
+Aigus +
+Treble +
+Agudos +
+Höhen +
+Alti +
+Agudos +
+
+Voix claire
+Clear voice
+Voz clara
+Klare Stimme
+Voce chiara
+Voz clara
+
+Chaleur
+Warmth
+Calidez
+Wärme
+Calore
+Calor
+
+Jeu · pas
+Game · footsteps
+Juego · pasos
+Spiel · Schritte
+Gioco · passi
+Jogo · passos
+
+Moins de graves
+Less bass
+Menos graves
+Weniger Bass
+Meno bassi
+Menos graves
+
+Hi-Fi
+Hi-Fi
+Hi-Fi
+Hi-Fi
+Hi-Fi
+Hi-Fi
+
+L'équilibre pour tout écouter : un peu plus d'assise et d'air, voix intactes.
+A balance for everything: a little more foundation and air, voices untouched.
+El equilibrio para escucharlo todo: un poco más de base y de aire, voces intactas.
+Die Balance für alles: etwas mehr Fundament und Luftigkeit, Stimmen unverändert.
+L'equilibrio per ascoltare tutto: un po' più di corpo e di aria, voci intatte.
+O equilíbrio para ouvir de tudo: um pouco mais de base e de ar, vozes intactas.
+
+Grave profond
+Deep bass
+Graves profundos
+Tiefbass
+Bassi profondi
+Grave profundo
+
+Du grave qui descend sans déborder sur les voix. Électro, hip-hop, bandes originales.
+Bass that goes deep without spilling over the voices. Electronic, hip-hop, soundtracks.
+Graves que bajan sin invadir las voces. Electrónica, hip-hop, bandas sonoras.
+Bass, der tief reicht, ohne die Stimmen zu überdecken. Electro, Hip-Hop, Soundtracks.
+Bassi che scendono senza coprire le voci. Elettronica, hip-hop, colonne sonore.
+Graves que descem sem invadir as vozes. Eletrônica, hip-hop, trilhas sonoras.
+
+Détail
+Detail
+Detalle
+Detail
+Dettaglio
+Detalhe
+
+Bas-médiums allégés et aigus aérés pour entendre les petits détails du mixage.
+Lighter low mids and airy treble to hear the small details of the mix.
+Medios graves más ligeros y agudos aireados para oír los pequeños detalles de la mezcla.
+Leichtere tiefe Mitten und luftige Höhen, um die feinen Details im Mix zu hören.
+Medio-bassi alleggeriti e alti ariosi per sentire i piccoli dettagli del mix.
+Médios-graves mais leves e agudos arejados para ouvir os pequenos detalhes da mixagem.
+
+Voix et acoustique
+Vocals and acoustic
+Voces y acústica
+Gesang und Akustik
+Voci e acustica
+Vozes e acústico
+
+Voix et instruments au premier plan, sifflantes adoucies. Jazz, folk, chanson.
+Voices and instruments up front, softer sibilance. Jazz, folk, singer-songwriter.
+Voces e instrumentos en primer plano, sibilancias suavizadas. Jazz, folk, canción de autor.
+Stimmen und Instrumente im Vordergrund, sanftere Zischlaute. Jazz, Folk, Singer-Songwriter.
+Voci e strumenti in primo piano, sibilanti ammorbidite. Jazz, folk, cantautori.
+Vozes e instrumentos em primeiro plano, sibilância suavizada. Jazz, folk, MPB.
+
+Scène large
+Wide stage
+Escena amplia
+Breite Bühne
+Scena ampia
+Palco amplo
+
+Haut-médiums en retrait : le son paraît moins collé à l'oreille. Live, classique.
+Upper mids pulled back: the sound feels less stuck to your ears. Live, classical.
+Medios agudos más atrás: el sonido parece menos pegado al oído. Directos, clásica.
+Obere Mitten zurückgenommen: Der Klang wirkt weniger ans Ohr geklebt. Live, Klassik.
+Medio-alti arretrati: il suono sembra meno attaccato all'orecchio. Live, classica.
+Médios-agudos recuados: o som parece menos colado ao ouvido. Ao vivo, clássica.
+
+Analogique
+Analog
+Analógico
+Analog
+Analogico
+Analógico
+
+Rond et doux, dans l'esprit d'une platine vinyle. Soul, rock ancien, lo-fi.
+Round and soft, in the spirit of a record player. Soul, classic rock, lo-fi.
+Redondo y suave, al estilo de un tocadiscos. Soul, rock clásico, lo-fi.
+Rund und weich, im Geist eines Plattenspielers. Soul, Classic Rock, Lo-Fi.
+Rotondo e morbido, nello spirito di un giradischi. Soul, rock classico, lo-fi.
+Redondo e suave, no espírito de um toca-discos. Soul, rock clássico, lo-fi.
+
+Écoute longue
+Long listening
+Escucha larga
+Langes Hören
+Ascolto lungo
+Escuta longa
+
+Adoucit les zones qui fatiguent l'oreille, pour écouter des heures.
+Softens the ranges that tire your ears, so you can listen for hours.
+Suaviza las zonas que cansan el oído, para escuchar durante horas.
+Mildert die Bereiche, die das Ohr ermüden, für stundenlanges Hören.
+Ammorbidisce le zone che affaticano l'orecchio, per ascoltare per ore.
+Suaviza as faixas que cansam o ouvido, para ouvir por horas.
+
+Bas volume
+Low volume
+Volumen bajo
+Leise hören
+Volume basso
+Volume baixo
+
+À faible volume, l'oreille perd les graves et les aigus : cette courbe les ramène.
+At low volume, your ears lose bass and treble: this curve brings them back.
+A bajo volumen, el oído pierde graves y agudos: esta curva los recupera.
+Bei geringer Lautstärke verliert das Ohr Bässe und Höhen: Diese Kurve holt sie zurück.
+A basso volume l'orecchio perde bassi e alti: questa curva li riporta.
+Em volume baixo, o ouvido perde graves e agudos: esta curva os traz de volta.
+
+Égaliseur par application
+Per-app equalizer
+Ecualizador por aplicación
+Equalizer pro App
+Equalizzatore per applicazione
+Equalizador por aplicativo
+
+Chaque appli garde son propre réglage, même quand plusieurs jouent en même temps. Les autres suivent l'égaliseur du périphérique.
+Each app keeps its own setting, even when several play at the same time. The others follow the device's equalizer.
+Cada app conserva su propio ajuste, aunque suenen varias a la vez. Las demás siguen el ecualizador del dispositivo.
+Jede App behält ihre eigene Einstellung, auch wenn mehrere gleichzeitig spielen. Die anderen folgen dem Equalizer des Geräts.
+Ogni app mantiene la propria impostazione, anche quando più app suonano insieme. Le altre seguono l'equalizzatore del dispositivo.
+Cada app mantém seu próprio ajuste, mesmo quando vários tocam ao mesmo tempo. Os outros seguem o equalizador do dispositivo.
+
+À faire une fois : Windows demandera ton autorisation et le son se coupera une seconde.
+Only once: Windows will ask for permission and the sound will cut out for a second.
+Solo una vez: Windows pedirá permiso y el sonido se cortará un segundo.
+Nur einmal nötig: Windows fragt nach deiner Erlaubnis und der Ton setzt kurz aus.
+Solo una volta: Windows chiederà l'autorizzazione e l'audio si interromperà per un secondo.
+Só uma vez: o Windows pedirá permissão e o som vai cortar por um segundo.
+
+réglage appliqué
+setting applied
+ajuste aplicado
+Einstellung aktiv
+impostazione applicata
+ajuste aplicado
+
+reconnaissance du son…
+recognizing the sound…
+reconociendo el sonido…
+Ton wird erkannt…
+riconoscimento dell'audio…
+reconhecendo o som…
+
+ne joue pas de son
+not playing sound
+no reproduce sonido
+spielt keinen Ton
+non riproduce audio
+sem som no momento
+
+Retirer ce réglage
+Remove this setting
+Quitar este ajuste
+Diese Einstellung entfernen
+Rimuovi questa impostazione
+Remover este ajuste
+
+Ajouter
+Add
+Añadir
+Hinzufügen
+Aggiungi
+Adicionar
+
+lance une appli qui joue du son, elle apparaîtra ici
+open an app that plays sound, it will show up here
+abre una app que reproduzca sonido y aparecerá aquí
+starte eine App, die Ton abspielt, sie erscheint dann hier
+apri un'app che riproduce audio, apparirà qui
+abra um app que toque som e ele aparecerá aqui
+
+Bienvenue dans Mixeur
+Welcome to Mixeur
+Te damos la bienvenida a Mixeur
+Willkommen bei Mixeur
+Benvenuto in Mixeur
+Boas-vindas ao Mixeur
+
+Égaliseur, effets de voix et soundboard, branchés directement dans Windows.
+Equalizer, voice effects and soundboard, plugged straight into Windows.
+Ecualizador, efectos de voz y soundboard, conectados directamente a Windows.
+Equalizer, Stimmeffekte und Soundboard, direkt in Windows eingeklinkt.
+Equalizzatore, effetti voce e soundboard, collegati direttamente a Windows.
+Equalizador, efeitos de voz e soundboard, conectados direto ao Windows.
+
+Branche Mixeur sur ton casque et ton micro
+Plug Mixeur into your headphones and mic
+Conecta Mixeur a tus auriculares y tu micro
+Verbinde Mixeur mit Kopfhörer und Mikrofon
+Collega Mixeur a cuffie e microfono
+Conecte o Mixeur ao fone e ao microfone
+
+Une fenêtre Windows te demandera l'autorisation, puis le son se coupe une seconde.
+A Windows prompt will ask for permission, then the sound cuts out for a second.
+Una ventana de Windows pedirá permiso y luego el sonido se cortará un segundo.
+Ein Windows-Fenster fragt nach deiner Erlaubnis, dann setzt der Ton kurz aus.
+Una finestra di Windows chiederà l'autorizzazione, poi l'audio si interrompe per un secondo.
+Uma janela do Windows pedirá permissão e depois o som corta por um segundo.
+
+Choisis ta couleur
+Pick your color
+Elige tu color
+Wähle deine Farbe
+Scegli il tuo colore
+Escolha sua cor
+
+Tu pourras la changer quand tu veux dans les Réglages.
+You can change it any time in Settings.
+Podrás cambiarlo cuando quieras en Ajustes.
+Du kannst sie jederzeit in den Einstellungen ändern.
+Potrai cambiarlo quando vuoi nelle Impostazioni.
+Você pode mudar quando quiser nas Configurações.
+
+Lance-le avec Windows (conseillé)
+Start it with Windows (recommended)
+Inícialo con Windows (recomendado)
+Mit Windows starten (empfohlen)
+Avvialo con Windows (consigliato)
+Inicie com o Windows (recomendado)
+
+Il démarre caché près de l'horloge : soundboard et raccourcis toujours prêts.
+It starts hidden next to the clock: soundboard and shortcuts always ready.
+Se inicia oculto junto al reloj: soundboard y atajos siempre listos.
+Startet versteckt neben der Uhr: Soundboard und Tastenkürzel immer bereit.
+Si avvia nascosto accanto all'orologio: soundboard e scorciatoie sempre pronte.
+Inicia oculto perto do relógio: soundboard e atalhos sempre prontos.
+
+C'est parti
+Let's go
+Empezar
+Los geht's
+Iniziamo
+Vamos lá
+
+Actif
+Active
+Activo
+Aktiv
+Attivo
+Ativo
+
+Arrêté
+Off
+Detenido
+Aus
+Spento
+Parado
+
+Glisser pour régler · clic pour taper une valeur
+Drag to adjust · click to type a value
+Arrastra para ajustar · clic para escribir un valor
+Ziehen zum Einstellen · Klicken zum Eintippen
+Trascina per regolare · clicca per scrivere un valore
+Arraste para ajustar · clique para digitar um valor
+
+Braise
+Ember
+Brasa
+Glut
+Brace
+Brasa
+
+Ambre
+Amber
+Ámbar
+Bernstein
+Ambra
+Âmbar
+
+Citron
+Lemon
+Limón
+Zitrone
+Limone
+Limão
+
+Menthe
+Mint
+Menta
+Minze
+Menta
+Menta
+
+Turquoise
+Turquoise
+Turquesa
+Türkis
+Turchese
+Turquesa
+
+Azur
+Azure
+Celeste
+Azurblau
+Azzurro
+Azul-celeste
+
+Indigo
+Indigo
+Índigo
+Indigo
+Indaco
+Índigo
+
+Violet
+Violet
+Violeta
+Violett
+Viola
+Violeta
+
+Fuchsia
+Fuchsia
+Fucsia
+Fuchsia
+Fucsia
+Fúcsia
+
+Corail
+Coral
+Coral
+Koralle
+Corallo
+Coral

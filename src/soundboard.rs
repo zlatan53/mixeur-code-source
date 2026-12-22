@@ -7,6 +7,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::lang::tr;
+use crate::trf;
+
 use anyhow::{Context, Result, anyhow};
 use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
@@ -30,7 +33,7 @@ pub fn decode(path: &Path) -> Result<Vec<[f32; 2]>> {
     use symphonia::core::formats::probe::Hint;
     use symphonia::core::io::MediaSourceStream;
 
-    let file = std::fs::File::open(path).with_context(|| format!("ouverture de {path:?}"))?;
+    let file = std::fs::File::open(path).with_context(|| trf!("ouverture de {}", format_args!("{path:?}")))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
@@ -38,19 +41,19 @@ pub fn decode(path: &Path) -> Result<Vec<[f32; 2]>> {
     }
     let mut format = symphonia::default::get_probe()
         .probe(&hint, mss, Default::default(), Default::default())
-        .map_err(|e| anyhow!("format non reconnu ({e})"))?;
+        .map_err(|e| anyhow!(trf!("format non reconnu ({})", e)))?;
     let track = format
         .default_track(TrackType::Audio)
-        .ok_or_else(|| anyhow!("pas de piste audio"))?;
+        .ok_or_else(|| anyhow!(tr("pas de piste audio")))?;
     let track_id = track.id;
     let params = track
         .codec_params
         .as_ref()
         .and_then(|p| p.audio())
-        .ok_or_else(|| anyhow!("piste audio illisible"))?;
+        .ok_or_else(|| anyhow!(tr("piste audio illisible")))?;
     let mut decoder = symphonia::default::get_codecs()
         .make_audio_decoder(params, &AudioDecoderOptions::default())
-        .map_err(|e| anyhow!("codec non pris en charge ({e})"))?;
+        .map_err(|e| anyhow!(trf!("codec non pris en charge ({})", e)))?;
 
     let mut out: Vec<[f32; 2]> = Vec::new();
     let mut rate = 0u32;
@@ -60,7 +63,7 @@ pub fn decode(path: &Path) -> Result<Vec<[f32; 2]>> {
             Ok(Some(p)) => p,
             Ok(None) => break,
             Err(Error::IoError(_)) => break,
-            Err(e) => return Err(anyhow!("lecture ({e})")),
+            Err(e) => return Err(anyhow!(trf!("lecture ({})", e))),
         };
         if packet.track_id != track_id {
             continue;
@@ -80,7 +83,7 @@ pub fn decode(path: &Path) -> Result<Vec<[f32; 2]>> {
         }
     }
     if out.is_empty() {
-        return Err(anyhow!("fichier vide"));
+        return Err(anyhow!(tr("fichier vide")));
     }
     Ok(resample(&out, rate.max(1), RATE))
 }

@@ -17,6 +17,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::lang::tr;
+
 use anyhow::{Context, anyhow, bail};
 use winreg::RegKey;
 use winreg::enums::*;
@@ -518,9 +520,9 @@ pub fn run_elevated(args: &[String]) -> anyhow::Result<u32> {
         ..Default::default()
     };
     unsafe {
-        ShellExecuteExW(&mut info).context("élévation refusée ou impossible")?;
+        ShellExecuteExW(&mut info).context(tr("élévation refusée ou impossible"))?;
         if info.hProcess.is_invalid() {
-            bail!("processus admin introuvable");
+            bail!(tr("processus admin introuvable"));
         }
         WaitForSingleObject(info.hProcess, INFINITE);
         let mut code = 1u32;

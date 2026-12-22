@@ -23,6 +23,8 @@ use windows::core::{HSTRING, Interface};
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
+use crate::lang::tr;
+use crate::trf;
 use crate::startup::{self, UNINSTALL_KEY};
 use crate::{system, tray};
 
@@ -74,7 +76,7 @@ fn make_shortcut(lnk: &Path, target: &Path) -> windows::core::Result<()> {
             link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
         }
         link.SetDescription(&HSTRING::from(
-            "Mixeur : égaliseur, effets de voix, soundboard",
+            tr("Mixeur : égaliseur, effets de voix, soundboard"),
         ))?;
         link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
         link.cast::<IPersistFile>()?
@@ -157,12 +159,12 @@ pub fn existing_install() -> Option<PathBuf> {
 /// Vérifie qu'on peut écrire dans ce dossier (sans droits administrateur).
 pub fn check_writable(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| {
-        format!("Impossible de créer ce dossier ({e}). Choisis-en un dans ton dossier personnel.")
+        trf!("Impossible de créer ce dossier ({}). Choisis-en un dans ton dossier personnel.", e)
     })?;
     let probe = dir.join(".mixeur-test");
     std::fs::write(&probe, b"ok").map_err(|_| {
-        "Ce dossier demande des droits administrateur (Program Files, par exemple). \
-         Choisis-en un autre."
+        tr("Ce dossier demande des droits administrateur (Program Files, par exemple). \
+         Choisis-en un autre.")
             .to_string()
     })?;
     let _ = std::fs::remove_file(probe);
@@ -193,8 +195,8 @@ pub fn install_to(dir: &Path, opts: Options) -> Result<PathBuf, String> {
         (src.clone(), exe.clone()),
         (src_dir.join("mixeur_apo.dll"), dir.join("mixeur_apo.dll")),
     ] {
-        let bytes = std::fs::read(&from).map_err(|e| format!("lecture de {from:?} : {e}"))?;
-        write_retry(&to, &bytes).map_err(|e| format!("copie vers {to:?} : {e}"))?;
+        let bytes = std::fs::read(&from).map_err(|e| trf!("lecture de {} : {}", format_args!("{from:?}"), e))?;
+        write_retry(&to, &bytes).map_err(|e| trf!("copie vers {} : {}", format_args!("{to:?}"), e))?;
     }
     let mut cmd = Command::new(&exe);
     cmd.arg("--install-finish");
@@ -209,8 +211,8 @@ pub fn install_to(dir: &Path, opts: Options) -> Result<PathBuf, String> {
     }
     match cmd.status() {
         Ok(s) if s.success() => Ok(exe),
-        Ok(_) => Err("Mixeur est copié, mais l'inscription dans Windows a échoué.".into()),
-        Err(e) => Err(format!("lancement de la copie installée impossible : {e}")),
+        Ok(_) => Err(tr("Mixeur est copié, mais l'inscription dans Windows a échoué.").into()),
+        Err(e) => Err(trf!("lancement de la copie installée impossible : {}", e)),
     }
 }
 
@@ -223,8 +225,8 @@ pub fn uninstall(remove_settings: bool) -> Result<(), String> {
             Ok(0) => {}
             _ => {
                 return Err(
-                    "L'APO n'a pas pu être retiré : la fenêtre d'autorisation de Windows a été \
-                     refusée. Rien n'a été désinstallé."
+                    tr("L'APO n'a pas pu être retiré : la fenêtre d'autorisation de Windows a été \
+                     refusée. Rien n'a été désinstallé.")
                         .into(),
                 );
             }

@@ -20,8 +20,10 @@ use windows::Win32::UI::Shell::{
     NOTIFY_ICON_MESSAGE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
+use crate::lang::tr;
+use crate::trf;
 use crate::micfeed::PlayHandle;
 
 /// Nom de classe de la fenêtre invisible (sert aussi à retrouver la première instance).
@@ -83,8 +85,8 @@ impl Notifier {
         }
         notify(
             HWND(h as _),
-            "Mise à jour de Mixeur disponible",
-            &format!("Mixeur {version} est prêt. Clique ici pour l'installer, ça prend quelques secondes."),
+            tr("Mise à jour de Mixeur disponible"),
+            &trf!("Mixeur {} est prêt. Clique ici pour l'installer, ça prend quelques secondes.", version),
         );
     }
 }
@@ -305,18 +307,18 @@ fn balloon(hwnd: HWND, kind: &AtomicU8) {
     kind.store(BALLOON_INFO, Ordering::Relaxed);
     notify(
         hwnd,
-        "Mixeur tourne toujours",
-        "Ta soundboard et ses raccourcis restent actifs. Clique sur l'icône pour rouvrir Mixeur.",
+        tr("Mixeur tourne toujours"),
+        tr("Ta soundboard et ses raccourcis restent actifs. Clique sur l'icône pour rouvrir Mixeur."),
     );
 }
 
 fn menu(hwnd: HWND) {
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return };
-        let _ = AppendMenuW(m, MF_STRING, ID_OPEN, w!("Ouvrir Mixeur"));
-        let _ = AppendMenuW(m, MF_STRING, ID_STOP, w!("Arrêter les sons"));
+        let _ = AppendMenuW(m, MF_STRING, ID_OPEN, &HSTRING::from(tr("Ouvrir Mixeur")));
+        let _ = AppendMenuW(m, MF_STRING, ID_STOP, &HSTRING::from(tr("Arrêter les sons")));
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(m, MF_STRING, ID_QUIT, w!("Quitter Mixeur"));
+        let _ = AppendMenuW(m, MF_STRING, ID_QUIT, &HSTRING::from(tr("Quitter Mixeur")));
         let _ = SetMenuDefaultItem(m, ID_OPEN as u32, 0);
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);

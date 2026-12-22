@@ -10,6 +10,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::lang::tr;
+use crate::trf;
+
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
 
@@ -94,7 +97,7 @@ pub fn is_enabled() -> bool {
 /// Retourne `true` si quelque chose a été copié.
 pub fn sync_install() -> std::io::Result<bool> {
     let cur = std::env::current_exe()?;
-    let dir = install_dir().ok_or_else(|| std::io::Error::other("LOCALAPPDATA introuvable"))?;
+    let dir = install_dir().ok_or_else(|| std::io::Error::other(tr("LOCALAPPDATA introuvable")))?;
     if is_installed_copy() {
         return Ok(false);
     }
@@ -121,16 +124,16 @@ pub fn sync_install() -> std::io::Result<bool> {
 
 /// Installe (copie) puis demande à la copie installée de s'inscrire au démarrage.
 pub fn enable() -> Result<(), String> {
-    sync_install().map_err(|e| format!("copie dans {:?} impossible : {e}", install_dir()))?;
-    let exe = installed_exe().ok_or("LOCALAPPDATA introuvable")?;
+    sync_install().map_err(|e| trf!("copie dans {} impossible : {}", format_args!("{:?}", install_dir()), e))?;
+    let exe = installed_exe().ok_or(tr("LOCALAPPDATA introuvable"))?;
     let st = Command::new(&exe)
         .args([AUTOSTART_ARG, "on"])
         .status()
-        .map_err(|e| format!("lancement de {} impossible : {e}", exe.display()))?;
+        .map_err(|e| trf!("lancement de {} impossible : {}", exe.display(), e))?;
     if st.success() && is_enabled() {
         Ok(())
     } else {
-        Err("l'inscription au démarrage a échoué".into())
+        Err(tr("l'inscription au démarrage a échoué").into())
     }
 }
 

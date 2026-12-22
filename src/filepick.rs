@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::lang::tr;
+
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, CoUninitialize,
@@ -10,7 +12,7 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
 };
-use windows::core::w;
+use windows::core::{HSTRING, PCWSTR, w};
 
 pub const AUDIO_EXTENSIONS: [&str; 8] = ["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "mp4"];
 
@@ -22,14 +24,18 @@ pub fn pick_audio_files() -> Vec<PathBuf> {
         let res: windows::core::Result<()> = (|| {
             let dlg: IFileOpenDialog =
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-            dlg.SetTitle(w!("Ajouter des sons à la soundboard"))?;
+            dlg.SetTitle(&HSTRING::from(tr("Ajouter des sons à la soundboard")))?;
+            let (sounds, all) = (
+                HSTRING::from(tr("Sons")),
+                HSTRING::from(tr("Tous les fichiers")),
+            );
             dlg.SetFileTypes(&[
                 COMDLG_FILTERSPEC {
-                    pszName: w!("Sons"),
+                    pszName: PCWSTR(sounds.as_ptr()),
                     pszSpec: w!("*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac;*.mp4"),
                 },
                 COMDLG_FILTERSPEC {
-                    pszName: w!("Tous les fichiers"),
+                    pszName: PCWSTR(all.as_ptr()),
                     pszSpec: w!("*.*"),
                 },
             ])?;
@@ -67,7 +73,7 @@ pub fn pick_folder() -> Option<PathBuf> {
         let res: windows::core::Result<PathBuf> = (|| {
             let dlg: IFileOpenDialog =
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-            dlg.SetTitle(w!("Où installer Mixeur ?"))?;
+            dlg.SetTitle(&HSTRING::from(tr("Où installer Mixeur ?")))?;
             dlg.SetOptions(dlg.GetOptions()? | FOS_PICKFOLDERS)?;
             dlg.Show(None)?;
             let path = dlg.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;

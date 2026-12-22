@@ -8,6 +8,11 @@
 
 #![windows_subsystem = "windows"]
 
+// Les mêmes traductions que l'appli.
+#[path = "../../src/lang.rs"]
+#[allow(dead_code)]
+mod lang;
+
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -22,18 +27,19 @@ fn error(text: &str) {
         MessageBoxW(
             None,
             &HSTRING::from(text),
-            &HSTRING::from("Installation de Mixeur"),
+            &HSTRING::from(lang::tr("Installation de Mixeur")),
             MB_OK | MB_ICONERROR,
         );
     }
 }
 
 fn main() {
+    lang::set(None);
     if EXE.is_empty() || DLL.is_empty() {
-        error(
+        error(lang::tr(
             "Cet installateur est incomplet : il a été compilé sans Mixeur. \
              Utilise build-installer.ps1 pour le fabriquer.",
-        );
+        ));
         return;
     }
     let args: Vec<String> = std::env::args().collect();
@@ -50,9 +56,10 @@ fn main() {
         .and_then(|_| std::fs::write(dir.join("mixeur.exe"), EXE))
         .and_then(|_| std::fs::write(dir.join("mixeur_apo.dll"), DLL));
     if let Err(e) = res {
-        error(&format!(
-            "Impossible de préparer l'installation dans {} :\n{e}",
-            dir.display()
+        error(&trf!(
+            "Impossible de préparer l'installation dans {} :\n{}",
+            dir.display(),
+            e
         ));
         std::process::exit(1);
     }
@@ -65,8 +72,9 @@ fn main() {
     if test_target.is_none()
         && let Err(e) = wizard.spawn()
     {
-        error(&format!(
-            "Impossible de lancer l'assistant d'installation :\n{e}"
+        error(&trf!(
+            "Impossible de lancer l'assistant d'installation :\n{}",
+            e
         ));
         std::process::exit(1);
     }

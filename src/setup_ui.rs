@@ -13,6 +13,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icon;
 
+use crate::lang::tr;
 use crate::install::{self, Options};
 use crate::theme::*;
 use crate::widgets;
@@ -227,11 +228,11 @@ impl SetupApp {
     fn welcome(&mut self, ui: &mut Ui) {
         ui.label(
             RichText::new(if self.upgrade {
-                "Mixeur est déjà installé sur ce PC : cet assistant va le mettre à jour, en gardant \
-                 tes réglages."
+                tr("Mixeur est déjà installé sur ce PC : cet assistant va le mettre à jour, en gardant \
+                 tes réglages.")
             } else {
-                "Cet assistant va installer Mixeur sur ton PC, pour ton compte, sans droits \
-                 administrateur."
+                tr("Cet assistant va installer Mixeur sur ton PC, pour ton compte, sans droits \
+                 administrateur.")
             })
             .color(TEXT),
         );
@@ -239,19 +240,19 @@ impl SetupApp {
         for (ic, t) in [
             (
                 icon::SLIDERS_HORIZONTAL,
-                "Égaliseur pour ton casque et ton micro, directement dans Windows",
+                tr("Égaliseur pour ton casque et ton micro, directement dans Windows"),
             ),
             (
                 icon::MICROPHONE_STAGE,
-                "Effets de voix, suppression de bruit, autotune",
+                tr("Effets de voix, suppression de bruit, autotune"),
             ),
             (
                 icon::SQUARES_FOUR,
-                "Soundboard avec raccourcis qui marchent même en jeu",
+                tr("Soundboard avec raccourcis qui marchent même en jeu"),
             ),
             (
                 icon::FEATHER,
-                "Léger : ~13 Mo, presque rien quand il tourne en fond",
+                tr("Léger : ~13 Mo, presque rien quand il tourne en fond"),
             ),
         ] {
             ui.horizontal(|ui| {
@@ -264,13 +265,13 @@ impl SetupApp {
 
     fn location(&mut self, ui: &mut Ui) {
         ui.label(
-            RichText::new("Où installer Mixeur ?")
+            RichText::new(tr("Où installer Mixeur ?"))
                 .font(semibold(15.0))
                 .color(TEXT),
         );
         ui.add_space(4.0);
         ui.label(
-            RichText::new("Le dossier proposé convient très bien. Tu peux en choisir un autre dans ton dossier personnel ou sur un autre disque.")
+            RichText::new(tr("Le dossier proposé convient très bien. Tu peux en choisir un autre dans ton dossier personnel ou sur un autre disque."))
                 .size(12.5)
                 .color(TEXT_MUTED),
         );
@@ -288,7 +289,7 @@ impl SetupApp {
             let busy = self.picking.is_some();
             if ui
                 .add_enabled_ui(!busy, |ui| {
-                    widgets::primary_button(ui, icon::FOLDER_OPEN, "Parcourir…", false)
+                    widgets::primary_button(ui, icon::FOLDER_OPEN, tr("Parcourir…"), false)
                 })
                 .inner
                 .clicked()
@@ -315,7 +316,7 @@ impl SetupApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new(icon::HARD_DRIVES).color(TEXT_FAINT));
             ui.label(
-                RichText::new("Espace nécessaire : environ 13 Mo")
+                RichText::new(tr("Espace nécessaire : environ 13 Mo"))
                     .size(12.0)
                     .color(TEXT_FAINT),
             );
@@ -327,29 +328,29 @@ impl SetupApp {
     }
 
     fn options(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Options").font(semibold(15.0)).color(TEXT));
+        ui.label(RichText::new(tr("Options")).font(semibold(15.0)).color(TEXT));
         ui.add_space(8.0);
         option_row(
             ui,
             icon::DESKTOP,
-            "Raccourci sur le bureau",
-            "Une icône Mixeur sur ton bureau.",
+            tr("Raccourci sur le bureau"),
+            tr("Une icône Mixeur sur ton bureau."),
             &mut self.desktop,
         );
         ui.add_space(6.0);
         option_row(
             ui,
             icon::LIST,
-            "Raccourci dans le menu Démarrer",
-            "Pour retrouver Mixeur en tapant son nom.",
+            tr("Raccourci dans le menu Démarrer"),
+            tr("Pour retrouver Mixeur en tapant son nom."),
             &mut self.start_menu,
         );
         ui.add_space(6.0);
         option_row(
             ui,
             icon::POWER,
-            "Lancer Mixeur avec Windows (conseillé)",
-            "Caché près de l'horloge : soundboard et raccourcis toujours prêts.",
+            tr("Lancer Mixeur avec Windows (conseillé)"),
+            tr("Caché près de l'horloge : soundboard et raccourcis toujours prêts."),
             &mut self.autostart,
         );
     }
@@ -363,9 +364,9 @@ impl SetupApp {
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(if self.update {
-                            "Mise à jour en cours…"
+                            tr("Mise à jour en cours…")
                         } else {
-                            "Installation en cours…"
+                            tr("Installation en cours…")
                         })
                         .color(TEXT_MUTED),
                     );
@@ -377,7 +378,7 @@ impl SetupApp {
                     ui.label(RichText::new(icon::CHECK_CIRCLE).size(26.0).color(accent()));
                     ui.vertical(|ui| {
                         ui.label(
-                            RichText::new("Mixeur est installé")
+                            RichText::new(tr("Mixeur est installé"))
                                 .font(semibold(16.0))
                                 .color(TEXT),
                         );
@@ -391,9 +392,9 @@ impl SetupApp {
                 ui.add_space(14.0);
                 ui.label(
                     RichText::new(
-                        "Au premier lancement, un écran d'accueil t'aidera à brancher Mixeur sur ton \
+                        tr("Au premier lancement, un écran d'accueil t'aidera à brancher Mixeur sur ton \
                          casque et ton micro. Pour le désinstaller : Paramètres de Windows → \
-                         Applications → Applications installées → Mixeur.",
+                         Applications → Applications installées → Mixeur."),
                     )
                     .size(12.5)
                     .color(TEXT_MUTED),
@@ -402,7 +403,7 @@ impl SetupApp {
                 option_row(
                     ui,
                     icon::PLAY,
-                    "Lancer Mixeur maintenant",
+                    tr("Lancer Mixeur maintenant"),
                     "",
                     &mut self.launch,
                 );
@@ -422,7 +423,7 @@ impl eframe::App for SetupApp {
             match self.job.take().and_then(|j| j.join().ok()) {
                 Some(Ok(exe)) => self.installed = Some(exe),
                 Some(Err(e)) => self.error = Some(e),
-                None => self.error = Some("Erreur interne pendant l'installation.".into()),
+                None => self.error = Some(tr("Erreur interne pendant l'installation.").into()),
             }
         }
         if self.job.is_some() || self.picking.is_some() {
@@ -453,7 +454,7 @@ impl eframe::App for SetupApp {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         match self.step {
                             0 | 1 => {
-                                if widgets::primary_button(ui, icon::ARROW_RIGHT, "Suivant", true)
+                                if widgets::primary_button(ui, icon::ARROW_RIGHT, tr("Suivant"), true)
                                     .clicked()
                                 {
                                     if self.step == 1 {
@@ -470,9 +471,9 @@ impl eframe::App for SetupApp {
                             }
                             2 => {
                                 let label = if self.upgrade {
-                                    "Mettre à jour"
+                                    tr("Mettre à jour")
                                 } else {
-                                    "Installer"
+                                    tr("Installer")
                                 };
                                 if widgets::primary_button(ui, icon::DOWNLOAD_SIMPLE, label, true)
                                     .clicked()
@@ -494,7 +495,7 @@ impl eframe::App for SetupApp {
                                 let done = self.job.is_none();
                                 if ui
                                     .add_enabled_ui(done, |ui| {
-                                        widgets::primary_button(ui, icon::CHECK, "Terminer", true)
+                                        widgets::primary_button(ui, icon::CHECK, tr("Terminer"), true)
                                     })
                                     .inner
                                     .clicked()
@@ -511,11 +512,11 @@ impl eframe::App for SetupApp {
                             }
                         }
                         if self.step == 0 {
-                            if widgets::primary_button(ui, icon::X, "Annuler", false).clicked() {
+                            if widgets::primary_button(ui, icon::X, tr("Annuler"), false).clicked() {
                                 self.close(&ctx);
                             }
                         } else if (1..=2).contains(&self.step)
-                            && widgets::primary_button(ui, icon::ARROW_LEFT, "Retour", false)
+                            && widgets::primary_button(ui, icon::ARROW_LEFT, tr("Retour"), false)
                                 .clicked()
                         {
                             self.step -= 1;
@@ -535,14 +536,14 @@ impl eframe::App for SetupApp {
                 let sub = match self.step {
                     0 => {
                         if self.upgrade {
-                            "Mise à jour"
+                            tr("Mise à jour")
                         } else {
-                            "Installation"
+                            tr("Installation")
                         }
                     }
-                    1 => "Étape 1 sur 3 · Emplacement",
-                    2 => "Étape 2 sur 3 · Options",
-                    _ => "Étape 3 sur 3 · Installation",
+                    1 => tr("Étape 1 sur 3 · Emplacement"),
+                    2 => tr("Étape 2 sur 3 · Options"),
+                    _ => tr("Étape 3 sur 3 · Installation"),
                 };
                 header(ui, &mut self.logo, "Mixeur", sub);
                 ui.add_space(20.0);
@@ -614,7 +615,7 @@ impl eframe::App for UninstallApp {
                                 let r = ui
                                     .scope(|ui| {
                                         let galley = ui.painter().layout_no_wrap(
-                                            "Désinstaller".into(),
+                                            tr("Désinstaller").into(),
                                             semibold(13.0),
                                             TEXT,
                                         );
@@ -652,14 +653,14 @@ impl eframe::App for UninstallApp {
                                         install::uninstall(remove)
                                     }));
                                 }
-                                if widgets::primary_button(ui, icon::X, "Annuler", false).clicked()
+                                if widgets::primary_button(ui, icon::X, tr("Annuler"), false).clicked()
                                 {
                                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                                 }
                             }
                             (Some(_), _) => {}
                             (None, Some(_)) => {
-                                if widgets::primary_button(ui, icon::CHECK, "Fermer", true)
+                                if widgets::primary_button(ui, icon::CHECK, tr("Fermer"), true)
                                     .clicked()
                                 {
                                     self.close(&ctx);
@@ -673,16 +674,16 @@ impl eframe::App for UninstallApp {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(BG).inner_margin(Margin::symmetric(28, 24)))
             .show(ui, |ui| {
-                header(ui, &mut self.logo, "Désinstaller Mixeur", "Tout remettre comme avant");
+                header(ui, &mut self.logo, tr("Désinstaller Mixeur"), tr("Tout remettre comme avant"));
                 ui.add_space(18.0);
                 match (&self.job, &self.result) {
                     (None, None) => {
-                        ui.label(RichText::new("Ce qui va être retiré :").color(TEXT));
+                        ui.label(RichText::new(tr("Ce qui va être retiré :")).color(TEXT));
                         ui.add_space(6.0);
                         for (ic, t) in [
-                            (icon::SPEAKER_HIGH, "Mixeur de ton casque, ton micro et tes enceintes : le son de Windows redevient exactement comme avant"),
-                            (icon::LINK, "Les raccourcis et le lancement avec Windows"),
-                            (icon::APP_WINDOW, "Le programme Mixeur"),
+                            (icon::SPEAKER_HIGH, tr("Mixeur de ton casque, ton micro et tes enceintes : le son de Windows redevient exactement comme avant")),
+                            (icon::LINK, tr("Les raccourcis et le lancement avec Windows")),
+                            (icon::APP_WINDOW, tr("Le programme Mixeur")),
                         ] {
                             ui.horizontal_top(|ui| {
                                 ui.label(RichText::new(ic).size(15.0).color(TEXT_MUTED));
@@ -696,14 +697,14 @@ impl eframe::App for UninstallApp {
                         option_row(
                             ui,
                             icon::FLOPPY_DISK,
-                            "Effacer aussi mes réglages",
-                            "Sons de la soundboard, égaliseur, raccourcis, couleur. Laisse décoché si tu \
-                             comptes réinstaller Mixeur : tu les retrouveras.",
+                            tr("Effacer aussi mes réglages"),
+                            tr("Sons de la soundboard, égaliseur, raccourcis, couleur. Laisse décoché si tu \
+                             comptes réinstaller Mixeur : tu les retrouveras."),
                             &mut self.remove_settings,
                         );
                         ui.add_space(10.0);
                         ui.label(
-                            RichText::new("Windows va te demander une autorisation (fenêtre UAC) pour retirer Mixeur de tes périphériques audio : clique Oui.")
+                            RichText::new(tr("Windows va te demander une autorisation (fenêtre UAC) pour retirer Mixeur de tes périphériques audio : clique Oui."))
                                 .size(12.0)
                                 .color(TEXT_FAINT),
                         );
@@ -713,19 +714,19 @@ impl eframe::App for UninstallApp {
                         ui.vertical_centered(|ui| {
                             ui.spinner();
                             ui.add_space(8.0);
-                            ui.label(RichText::new("Désinstallation… valide la fenêtre Windows si elle apparaît.").color(TEXT_MUTED));
+                            ui.label(RichText::new(tr("Désinstallation… valide la fenêtre Windows si elle apparaît.")).color(TEXT_MUTED));
                         });
                     }
                     (None, Some(Ok(()))) => {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(icon::CHECK_CIRCLE).size(26.0).color(accent()));
                             ui.vertical(|ui| {
-                                ui.label(RichText::new("Mixeur est désinstallé").font(semibold(16.0)).color(TEXT));
+                                ui.label(RichText::new(tr("Mixeur est désinstallé")).font(semibold(16.0)).color(TEXT));
                                 ui.label(
                                     RichText::new(if self.remove_settings {
-                                        "Tes réglages ont été effacés."
+                                        tr("Tes réglages ont été effacés.")
                                     } else {
-                                        "Tes réglages sont gardés pour une prochaine installation."
+                                        tr("Tes réglages sont gardés pour une prochaine installation.")
                                     })
                                     .size(12.5)
                                     .color(TEXT_MUTED),

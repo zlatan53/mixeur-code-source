@@ -22,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_USER,
 };
 
+use crate::lang::tr;
 use crate::micfeed::PlayHandle;
 use crate::soundboard::Clip;
 
@@ -65,9 +66,9 @@ impl Hotkey {
     pub fn label(&self) -> String {
         let mut s = String::new();
         for (on, name) in [
-            (self.ctrl, "Ctrl+"),
+            (self.ctrl, tr("Ctrl+")),
             (self.alt, "Alt+"),
-            (self.shift, "Maj+"),
+            (self.shift, tr("Maj+")),
         ] {
             if on {
                 s.push_str(name);
@@ -142,17 +143,17 @@ fn key_name(vk: u32) -> String {
     match vk {
         0x30..=0x39 | 0x41..=0x5A => char::from_u32(vk).unwrap_or('?').to_string(),
         v if (VK_F1..VK_F1 + 24).contains(&v) => format!("F{}", v - VK_F1 + 1),
-        0x20 => "Espace".into(),
-        0x21 => "PgPréc".into(),
-        0x22 => "PgSuiv".into(),
-        0x23 => "Fin".into(),
-        0x24 => "Début".into(),
+        0x20 => tr("Espace").into(),
+        0x21 => tr("PgPréc").into(),
+        0x22 => tr("PgSuiv").into(),
+        0x23 => tr("Fin").into(),
+        0x24 => tr("Début").into(),
         0x25 => "←".into(),
         0x26 => "↑".into(),
         0x27 => "→".into(),
         0x28 => "↓".into(),
-        0x2D => "Inser".into(),
-        0x2E => "Suppr".into(),
+        0x2D => tr("Inser").into(),
+        0x2E => tr("Suppr").into(),
         v => format!("#{v:02X}"),
     }
 }

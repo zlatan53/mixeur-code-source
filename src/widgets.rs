@@ -4,6 +4,7 @@ use eframe::egui::{
     self, Align2, Color32, CursorIcon, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
+use crate::lang::tr;
 use crate::theme::*;
 
 pub const FADER_MIN_DB: f32 = -60.0;
@@ -172,9 +173,9 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
 /// Pastille de statut ("Actif" / "Arrêté").
 pub fn status_chip(ui: &mut Ui, running: bool) {
     let (label, color) = if running {
-        ("Actif", accent())
+        (tr("Actif"), accent())
     } else {
-        ("Arrêté", TEXT_FAINT)
+        (tr("Arrêté"), TEXT_FAINT)
     };
     let galley = ui
         .painter()
@@ -550,7 +551,7 @@ pub fn num_field(
             .custom_parser(parse_number)
             .update_while_editing(false);
         ui.add_sized(vec2(width, 24.0), dv)
-            .on_hover_text("Glisser pour régler · clic pour taper une valeur")
+            .on_hover_text(tr("Glisser pour régler · clic pour taper une valeur"))
     })
     .inner
 }

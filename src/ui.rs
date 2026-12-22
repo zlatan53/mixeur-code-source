@@ -18,6 +18,8 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icon;
 
+use crate::lang::{self, LANGS, tr};
+use crate::trf;
 use crate::appeq::{AppEq, AppRule, AppState, Output};
 use crate::config::{self, AppConfig, ChannelConfig, ChannelKind};
 use crate::dsp::biquad::{BandSettings, Coeffs, FilterKind};
@@ -299,7 +301,7 @@ impl Channel {
                                 .frame(Frame::NONE)
                                 .desired_width(name_w),
                         )
-                        .on_hover_text("Clic pour renommer");
+                        .on_hover_text(tr("Clic pour renommer"));
                         if matches!(role, Role::Input) && can_remove {
                             let r = ui.add(
                                 egui::Label::new(
@@ -307,7 +309,7 @@ impl Channel {
                                 )
                                 .sense(Sense::click()),
                             );
-                            if r.on_hover_text("Supprimer l'entrée")
+                            if r.on_hover_text(tr("Supprimer l'entrée"))
                                 .on_hover_cursor(CursorIcon::PointingHand)
                                 .clicked()
                             {
@@ -353,7 +355,7 @@ impl Channel {
                         ui.add_space((STRIP_W - 92.0) / 2.0);
                         widgets::meter(ui, self.meter_in, FADER_H);
                         widgets::fader(ui, &mut self.gain_db, FADER_H)
-                            .on_hover_text("Double-clic : 0 dB");
+                            .on_hover_text(tr("Double-clic : 0 dB"));
                         widgets::meter(ui, self.meter_out, FADER_H);
                     });
 
@@ -382,7 +384,7 @@ impl Channel {
                         if let Role::Input = role {
                             for b in 0..NB_BUSES {
                                 let tip =
-                                    format!("Envoyer vers {} ({})", bus_names[b], BUS_LABELS[b]);
+                                    trf!("Envoyer vers {} ({})", bus_names[b], BUS_LABELS[b]);
                                 if widgets::route_chip(ui, BUS_LABELS[b], self.routes[b], &tip)
                                     .clicked()
                                 {
@@ -398,17 +400,17 @@ impl Channel {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let (ic, tip) = if self.muted {
-                            (icon::SPEAKER_SIMPLE_SLASH, "Réactiver le son")
+                            (icon::SPEAKER_SIMPLE_SLASH, tr("Réactiver le son"))
                         } else {
-                            (icon::SPEAKER_SIMPLE_HIGH, "Couper le son")
+                            (icon::SPEAKER_SIMPLE_HIGH, tr("Couper le son"))
                         };
                         if widgets::icon_button(ui, ic, self.muted, tip).clicked() {
                             self.muted = !self.muted;
                         }
                         let eq_tip = if self.eq_on {
-                            "Égaliseur actif (clic pour le contourner)"
+                            tr("Égaliseur actif (clic pour le contourner)")
                         } else {
-                            "Égaliseur contourné (clic pour l'activer)"
+                            tr("Égaliseur contourné (clic pour l'activer)")
                         };
                         if widgets::soft_toggle(ui, "EQ", self.eq_on, eq_tip).clicked() {
                             self.eq_on = !self.eq_on;
@@ -455,7 +457,7 @@ impl Channel {
                     .color(accent()),
             );
             ui.label(
-                RichText::new(format!("Égaliseur · {}", self.name))
+                RichText::new(trf!("Égaliseur · {}", self.name))
                     .font(semibold(15.0))
                     .color(TEXT),
             );
@@ -467,14 +469,14 @@ impl Channel {
             if widgets::tabs(
                 ui,
                 &mut mode,
-                &[(icon::SLIDERS, "Simple"), (icon::TABLE, "Avancé")],
+                &[(icon::SLIDERS, tr("Simple")), (icon::TABLE, tr("Avancé"))],
             ) {
                 self.eq_advanced = mode == 1;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 widgets::switch(ui, &mut self.eq_on);
                 ui.label(
-                    RichText::new(if self.eq_on { "Activé" } else { "Contourné" })
+                    RichText::new(if self.eq_on { tr("Activé") } else { tr("Contourné") })
                         .color(TEXT_MUTED)
                         .small(),
                 );
@@ -485,11 +487,11 @@ impl Channel {
         // Préréglages : un point de départ en un clic.
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            section_label(ui, "Préréglages");
+            section_label(ui, tr("Préréglages"));
             ui.add_space(4.0);
             for (name, gains, cut_lows) in EQ_PRESETS {
                 let preset = eq_preset(gains, cut_lows);
-                if widgets::chip(ui, name, self.bands == preset).clicked() {
+                if widgets::chip(ui, tr(name), self.bands == preset).clicked() {
                     self.bands = preset;
                     self.eq_on = true;
                 }
@@ -523,15 +525,15 @@ impl Channel {
         let mut active = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            section_label(ui, "Musique");
+            section_label(ui, tr("Musique"));
             ui.add_space(4.0);
             for p in &presets::MUSIC {
                 let bands = p.bands();
                 let on = self.bands == bands;
                 if on {
-                    active = Some(p.hint);
+                    active = Some(tr(p.hint));
                 }
-                if widgets::chip(ui, p.name, on).on_hover_text(p.hint).clicked() {
+                if widgets::chip(ui, tr(p.name), on).on_hover_text(tr(p.hint)).clicked() {
                     self.bands = bands;
                     self.eq_on = true;
                     self.headroom = true;
@@ -550,13 +552,13 @@ impl Channel {
             ui.spacing_mut().item_spacing.x = 10.0;
             widgets::switch(ui, &mut self.headroom);
             self.refresh_trim();
-            ui.label(RichText::new("Éviter la saturation").size(12.5).color(TEXT));
+            ui.label(RichText::new(tr("Éviter la saturation")).size(12.5).color(TEXT));
             let detail = if self.trim_db >= 0.05 {
-                format!("volume baissé de {:.1} dB pour compenser la courbe", self.trim_db)
+                trf!("volume baissé de {} dB pour compenser la courbe", format_args!("{:.1}", self.trim_db))
             } else if self.headroom {
-                "rien à compenser pour l'instant".into()
+                tr("rien à compenser pour l'instant").into()
             } else {
-                "baisse le volume d'autant que la courbe l'augmente".to_string()
+                tr("baisse le volume d'autant que la courbe l'augmente").to_string()
             };
             ui.label(RichText::new(detail).size(12.5).color(TEXT_FAINT));
         });
@@ -782,7 +784,7 @@ impl Channel {
                     ui.spacing_mut().item_spacing.y = 4.0;
                     let b = &mut self.bands[i];
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new(name).font(semibold(13.5)).color(TEXT));
+                        ui.label(RichText::new(tr(name)).font(semibold(13.5)).color(TEXT));
                         ui.label(
                             RichText::new(format_freq(b.freq))
                                 .font(mono(11.0))
@@ -818,7 +820,7 @@ impl Channel {
                         self.selected_band = i;
                     }
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new(hint).size(11.5).color(TEXT_FAINT));
+                        ui.label(RichText::new(tr(hint)).size(11.5).color(TEXT_FAINT));
                     });
                 });
             }
@@ -826,17 +828,11 @@ impl Channel {
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            let low = format!(
-                "Couper les très graves (sous {})",
-                format_freq(self.bands[0].freq)
-            );
+            let low = trf!("Couper les très graves (sous {})", format_freq(self.bands[0].freq));
             widgets::switch(ui, &mut self.bands[0].enabled);
             ui.label(RichText::new(low).size(12.5).color(TEXT_MUTED));
             ui.add_space(24.0);
-            let high = format!(
-                "Couper les très aigus (au-dessus de {})",
-                format_freq(self.bands[7].freq)
-            );
+            let high = trf!("Couper les très aigus (au-dessus de {})", format_freq(self.bands[7].freq));
             widgets::switch(ui, &mut self.bands[7].enabled);
             ui.label(RichText::new(high).size(12.5).color(TEXT_MUTED));
         });
@@ -848,7 +844,7 @@ impl Channel {
             .num_columns(7)
             .spacing([18.0, 8.0])
             .show(ui, |ui| {
-                for h in ["Active", "Bande", "Type", "Fréquence", "Gain", "Q", ""] {
+                for h in [tr("Active"), tr("Bande"), tr("Type"), tr("Fréquence"), tr("Gain"), "Q", ""] {
                     section_label(ui, h);
                 }
                 ui.end_row();
@@ -880,10 +876,10 @@ impl Channel {
                     let before = b.kind;
                     egui::ComboBox::from_id_salt(("eq-kind", i))
                         .width(130.0)
-                        .selected_text(b.kind.label())
+                        .selected_text(tr(b.kind.label()))
                         .show_ui(ui, |ui| {
                             for k in FilterKind::ALL {
-                                ui.selectable_value(&mut b.kind, k, k.label());
+                                ui.selectable_value(&mut b.kind, k, tr(k.label()));
                             }
                         });
                     touched |= b.kind != before;
@@ -923,7 +919,7 @@ impl Channel {
                         ui,
                         icon::ARROW_COUNTER_CLOCKWISE,
                         false,
-                        "Remettre cette bande à zéro",
+                        tr("Remettre cette bande à zéro"),
                     )
                     .clicked()
                     {
@@ -939,8 +935,8 @@ impl Channel {
         ui.add_space(8.0);
         ui.label(
             RichText::new(
-                "Astuce : clique sur un nombre pour le taper (ex. 2.5k, -3, 0.7), ou glisse dessus. \
-                 Sur la courbe : glisse un point, molette = largeur (Q), double-clic = 0 dB.",
+                tr("Astuce : clique sur un nombre pour le taper (ex. 2.5k, -3, 0.7), ou glisse dessus. \
+                 Sur la courbe : glisse un point, molette = largeur (Q), double-clic = 0 dB."),
             )
             .size(12.0)
             .color(TEXT_FAINT),
@@ -991,33 +987,33 @@ fn preset_combo(
     egui::ComboBox::from_id_salt(id)
         .width(190.0)
         .height(420.0)
-        .selected_text(r.preset.clone())
+        .selected_text(tr(&r.preset))
         .show_ui(ui, |ui| {
             let mut item = |ui: &mut Ui, name: &str, hint: &str, bands| {
-                let mut resp = ui.selectable_label(r.preset == name, name);
+                let mut resp = ui.selectable_label(r.preset == name, tr(name));
                 if !hint.is_empty() {
-                    resp = resp.on_hover_text(hint);
+                    resp = resp.on_hover_text(tr(hint));
                 }
                 if resp.clicked() {
                     r.preset = name.to_owned();
                     r.bands = bands;
                 }
             };
-            section_label(ui, "Musique");
+            section_label(ui, tr("Musique"));
             for p in &presets::MUSIC {
                 item(ui, p.name, p.hint, p.bands());
             }
             ui.add_space(6.0);
-            section_label(ui, "Général");
+            section_label(ui, tr("Général"));
             for (name, gains, cut_lows) in EQ_PRESETS {
                 item(ui, name, "", eq_preset(gains, cut_lows));
             }
             ui.add_space(6.0);
-            section_label(ui, "Perso");
+            section_label(ui, tr("Perso"));
             item(
                 ui,
                 OWN,
-                "Copie la courbe affichée en ce moment dans l'égaliseur du périphérique.",
+                tr("Copie la courbe affichée en ce moment dans l'égaliseur du périphérique."),
                 own_curve,
             );
         });
@@ -1056,7 +1052,7 @@ impl SysStrip {
         let s = file.apo;
         let kind = match ep.flow {
             system::Flow::Capture => ChannelKind::Microphone,
-            _ if ep.name.to_lowercase().contains("casque") => ChannelKind::Headphones,
+            _ if is_headphones(&ep.name) => ChannelKind::Headphones,
             _ => ChannelKind::Speakers,
         };
         let mut ch = Channel::new(&short_name(&ep.name), kind, None, [false; NB_BUSES]);
@@ -1165,10 +1161,21 @@ impl SysStrip {
     }
 }
 
+/// Windows nomme les périphériques dans sa langue : "Casque", "Headphones", "Kopfhörer"…
+fn is_headphones(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [
+        "casque", "écouteur", "headphone", "headset", "earphone", "auricular", "cascos",
+        "kopfhörer", "cuffie", "auricolar", "fone", "auscultador",
+    ]
+    .iter()
+    .any(|w| n.contains(w))
+}
+
 fn endpoint_icon(ep: &system::Endpoint) -> &'static str {
     match ep.flow {
         system::Flow::Capture => icon::MICROPHONE,
-        _ if ep.name.to_lowercase().contains("casque") => icon::HEADPHONES,
+        _ if is_headphones(&ep.name) => icon::HEADPHONES,
         _ => icon::SPEAKER_HIGH,
     }
 }
@@ -1188,13 +1195,13 @@ fn system_device_box(
     let (dot, status) = match (linked, alive) {
         _ if outdated => (
             DANGER,
-            "ancienne version chargée par Windows (Intégration Windows → Mettre à jour)",
+            tr("ancienne version chargée par Windows (Intégration Windows → Mettre à jour)"),
         ),
-        (true, true) => (accent(), "traite le son"),
-        (true, false) => (TEXT_MUTED, "prêt, en attente de son"),
+        (true, true) => (accent(), tr("traite le son")),
+        (true, false) => (TEXT_MUTED, tr("prêt, en attente de son")),
         (false, _) => (
             DANGER,
-            "non joignable (réactive-le dans Intégration Windows)",
+            tr("non joignable (réactive-le dans Intégration Windows)"),
         ),
     };
     p.circle_filled(pos2(rect.left() + 9.0, rect.center().y), 3.5, dot);
@@ -1209,7 +1216,7 @@ fn system_device_box(
         galley,
         TEXT_MUTED,
     );
-    resp.on_hover_text(format!("{device}\nAPO Mixeur : {status}"));
+    resp.on_hover_text(trf!("{}\nAPO Mixeur : {}", device, status));
 }
 
 // ═════════════════════════════ application ═════════════════════════════
@@ -1250,6 +1257,8 @@ pub struct MixerApp {
     settings_error: Option<String>,
     /// Couleur d'accent (Réglages).
     accent: [u8; 3],
+    /// Langue choisie (Réglages) ; `None` = celle de Windows.
+    lang: Option<String>,
     /// Premier lancement après l'installateur (`--welcome`).
     show_welcome: bool,
     /// Égaliseur par application.
@@ -1277,6 +1286,7 @@ impl MixerApp {
             .map(|c| c.studio.clone())
             .unwrap_or_default();
         let close_to_tray = loaded.as_ref().is_none_or(|c| c.close_to_tray);
+        let lang = loaded.as_ref().and_then(|c| c.lang.clone());
         let watch = Arc::new(update::Watch::default());
         let auto_update = loaded.as_ref().is_none_or(|c| c.auto_update);
         if let Some(c) = &loaded {
@@ -1336,12 +1346,12 @@ impl MixerApp {
             monitor_on,
             monitor_db,
             monitor_in: Channel::new(
-                "Retour micro",
+                tr("Retour micro"),
                 ChannelKind::Microphone,
                 None,
                 [true, false, false],
             ),
-            monitor_out: Channel::new("Casque", ChannelKind::Headphones, None, [false; NB_BUSES]),
+            monitor_out: Channel::new(tr("Casque"), ChannelKind::Headphones, None, [false; NB_BUSES]),
             sel: Sel::Bus(0),
             last_saved: None,
             save_timer: 0.0,
@@ -1367,6 +1377,7 @@ impl MixerApp {
             autostart: startup::is_enabled(),
             settings_error: None,
             accent: theme::accent_rgb(),
+            lang,
             show_welcome: std::env::args().any(|a| a == "--welcome"),
             app_eq: AppEq::start(app_rules.clone()),
             app_rules,
@@ -1422,7 +1433,7 @@ impl MixerApp {
         let inputs = vec![
             // Micro → B1 (le câble virtuel que Discord/OBS écoutent).
             Channel::new(
-                "Micro",
+                tr("Micro"),
                 ChannelKind::Microphone,
                 d.default_input.clone(),
                 [false, false, true],
@@ -1437,12 +1448,12 @@ impl MixerApp {
         ];
         let buses = vec![
             Channel::new(
-                "Casque",
+                tr("Casque"),
                 ChannelKind::Headphones,
                 d.find_output("Casque").or(d.default_output.clone()),
                 [false; 3],
             ),
-            Channel::new("Enceintes", ChannelKind::Speakers, None, [false; 3]),
+            Channel::new(tr("Enceintes"), ChannelKind::Speakers, None, [false; 3]),
             Channel::new("Discord", ChannelKind::Virtual, b1, [false; 3]),
         ];
         (inputs, buses, 30.0)
@@ -1463,6 +1474,7 @@ impl MixerApp {
             last_update_check: self.watch.last_check.load(Ordering::Relaxed),
             update_remind_at: self.watch.remind_at.load(Ordering::Relaxed),
             app_rules: self.app_rules.clone(),
+            lang: self.lang.clone(),
         }
     }
 
@@ -1533,9 +1545,9 @@ impl MixerApp {
                     ui,
                     &mut self.page,
                     &[
-                        (icon::FADERS, "Console"),
-                        (icon::MICROPHONE_STAGE, "Micro"),
-                        (icon::SQUARES_FOUR, "Soundboard"),
+                        (icon::FADERS, tr("Console")),
+                        (icon::MICROPHONE_STAGE, tr("Micro")),
+                        (icon::SQUARES_FOUR, tr("Soundboard")),
                     ],
                 )
             });
@@ -1568,7 +1580,7 @@ impl MixerApp {
                 } else if let Some(r) = self.update_button(ui) {
                     clickable.push(r);
                 }
-                let gear = widgets::icon_button(ui, icon::GEAR_SIX, self.show_settings, "Réglages");
+                let gear = widgets::icon_button(ui, icon::GEAR_SIX, self.show_settings, tr("Réglages"));
                 clickable.push(gear.rect);
                 if gear.clicked() {
                     self.show_settings = !self.show_settings;
@@ -1578,7 +1590,7 @@ impl MixerApp {
                     ui,
                     icon::WINDOWS_LOGO,
                     self.show_system,
-                    "Intégration Windows (APO)",
+                    tr("Intégration Windows (APO)"),
                 );
                 clickable.push(win.rect);
                 if win.clicked() {
@@ -1609,21 +1621,16 @@ impl MixerApp {
     fn status_bar(&self, ui: &mut Ui) {
         ui.horizontal_centered(|ui| {
             let apo = match self.system.len() {
-                0 => "APO : aucun périphérique".to_string(),
-                1 => "APO : 1 périphérique".to_string(),
-                n => format!("APO : {n} périphériques"),
+                0 => tr("APO : aucun périphérique").to_string(),
+                1 => tr("APO : 1 périphérique").to_string(),
+                n => trf!("APO : {} périphériques", n),
             };
             let engine = match (&self.engine, &self.engine_mode) {
                 (Some(e), EngineMode::Monitor { .. }) => {
-                    format!("retour micro actif · latence {:.0} ms", e.latency_ms)
+                    trf!("retour micro actif · latence {} ms", format_args!("{:.0}", e.latency_ms))
                 }
-                (Some(e), _) => format!(
-                    "routage avancé · {} flux · latence {:.0} ms · trous {}",
-                    e.active_streams,
-                    e.latency_ms,
-                    e.status.underruns.load(Ordering::Relaxed),
-                ),
-                (None, _) => "moteur de routage à l'arrêt (rien ne l'utilise)".into(),
+                (Some(e), _) => trf!("routage avancé · {} flux · latence {} ms · trous {}", e.active_streams, format_args!("{:.0}", e.latency_ms), e.status.underruns.load(Ordering::Relaxed)),
+                (None, _) => tr("moteur de routage à l'arrêt (rien ne l'utilise)").into(),
             };
             ui.label(
                 RichText::new(format!("{apo}   ·   {engine}"))
@@ -1641,15 +1648,15 @@ impl MixerApp {
             self.system_msg = Some(match res {
                 Ok(Ok(0)) => (
                     true,
-                    "Terminé. Le service audio de Windows a redémarré.".into(),
+                    tr("Terminé. Le service audio de Windows a redémarré.").into(),
                 ),
                 Ok(Ok(_)) => (
                     false,
                     system::install_last_log()
-                        .unwrap_or_else(|| "Échec (voir install.log).".into()),
+                        .unwrap_or_else(|| tr("Échec (voir install.log).").into()),
                 ),
                 Ok(Err(e)) => (false, format!("{e:#}")),
-                Err(_) => (false, "Erreur interne.".into()),
+                Err(_) => (false, tr("Erreur interne.").into()),
             });
             self.endpoints = system::list_endpoints();
             self.update_available = system::apo_update_available();
@@ -1666,7 +1673,7 @@ impl MixerApp {
         let busy = self.system_job.is_some();
         let mut action: Option<Vec<String>> = None;
 
-        egui::Window::new(RichText::new("Intégration Windows").font(semibold(15.0)))
+        egui::Window::new(RichText::new(tr("Intégration Windows")).font(semibold(15.0)))
             // Jamais par-dessus la barre du haut : elle sert à déplacer la fenêtre.
             .constrain_to(ctx.content_rect().with_min_y(56.0))
             .open(&mut open)
@@ -1678,10 +1685,10 @@ impl MixerApp {
                 ui.set_width(560.0);
                 ui.label(
                     RichText::new(
-                        "Mixeur se branche directement dans le moteur audio de Windows (APO) : \
+                        tr("Mixeur se branche directement dans le moteur audio de Windows (APO) : \
                          le son du périphérique est traité sans détour, sans câble virtuel et \
                          sans latence ajoutée. Les effets du fabricant (Realtek, Nahimic) sont mis en \
-                         pause sur ce périphérique, et restaurés à l'identique quand tu désactives.",
+                         pause sur ce périphérique, et restaurés à l'identique quand tu désactives."),
                     )
                     .color(TEXT_MUTED),
                 );
@@ -1690,12 +1697,12 @@ impl MixerApp {
                     ui,
                     icon::SLIDERS_HORIZONTAL,
                     accent(),
-                    "Une fois activé, le périphérique apparaît dans le groupe « Windows » de la console : \
+                    tr("Une fois activé, le périphérique apparaît dans le groupe « Windows » de la console : \
                      son EQ, son gain et son mute s'appliquent à tout le son de Windows, et restent actifs \
-                     même quand Mixeur est fermé.",
+                     même quand Mixeur est fermé."),
                 );
                 ui.add_space(12.0);
-                for (flow, title) in [(system::Flow::Render, "Sorties"), (system::Flow::Capture, "Micros")] {
+                for (flow, title) in [(system::Flow::Render, tr("Sorties")), (system::Flow::Capture, tr("Micros"))] {
                 section_label(ui, title);
                 for ep in self.endpoints.iter().filter(|e| e.flow == flow) {
                     Frame::new()
@@ -1711,14 +1718,14 @@ impl MixerApp {
                                 ui.label(RichText::new(&ep.name).font(semibold(13.5)).color(TEXT));
                                 widgets::status_chip(ui, ep.installed);
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    let (ic, label) = if ep.installed { (icon::PLUGS, "Désactiver") } else { (icon::PLUGS_CONNECTED, "Activer") };
+                                    let (ic, label) = if ep.installed { (icon::PLUGS, tr("Désactiver")) } else { (icon::PLUGS_CONNECTED, tr("Activer")) };
                                     let r = ui.add_enabled_ui(!busy, |ui| widgets::primary_button(ui, ic, label, !ep.installed)).inner;
                                     // Réinstaller par-dessus (sans désactiver) : nouvelle DLL, mêmes réglages.
                                     if ep.installed && self.update_available {
                                         let u = ui
-                                            .add_enabled_ui(!busy, |ui| widgets::primary_button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Mettre à jour", true))
+                                            .add_enabled_ui(!busy, |ui| widgets::primary_button(ui, icon::ARROW_COUNTER_CLOCKWISE, tr("Mettre à jour"), true))
                                             .inner
-                                            .on_hover_text("Installe la nouvelle version de l'APO compilée avec Mixeur.");
+                                            .on_hover_text(tr("Installe la nouvelle version de l'APO compilée avec Mixeur."));
                                         if u.clicked() {
                                             action = Some(vec![
                                                 "--apo-install".to_string(),
@@ -1751,7 +1758,7 @@ impl MixerApp {
                 if busy {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new("Valide la fenêtre Windows (UAC)… le son va se couper une seconde.").color(TEXT_MUTED));
+                        ui.label(RichText::new(tr("Valide la fenêtre Windows (UAC)… le son va se couper une seconde.")).color(TEXT_MUTED));
                     });
                 } else if let Some((ok, msg)) = &self.system_msg {
                     let (ic, color) = if *ok { (icon::CHECK_CIRCLE, accent()) } else { (icon::WARNING_CIRCLE, DANGER) };
@@ -1760,13 +1767,13 @@ impl MixerApp {
 
                 ui.add_space(8.0);
                 let heartbeat = system::apo_last_log().and_then(|l| {
-                    let (t, rest) = l.split_once(' ')?;
+                    let (t, _) = l.split_once(' ')?;
                     let t: u64 = t.parse().ok()?;
                     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-                    Some(format!("Dernier signe de vie de l'APO : il y a {} s — {rest}", now.saturating_sub(t)))
+                    Some(trf!("Dernier signe de vie de l'APO : il y a {} s", now.saturating_sub(t)))
                 });
                 ui.label(
-                    RichText::new(heartbeat.unwrap_or_else(|| "L'APO n'a encore jamais été chargé par Windows.".into()))
+                    RichText::new(heartbeat.unwrap_or_else(|| tr("L'APO n'a encore jamais été chargé par Windows.").into()))
                         .font(mono(11.0))
                         .color(TEXT_FAINT),
                 );
@@ -1821,7 +1828,7 @@ impl MixerApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icon::APP_WINDOW).size(16.0).color(accent()));
                     ui.label(
-                        RichText::new("Égaliseur par application")
+                        RichText::new(tr("Égaliseur par application"))
                             .font(semibold(15.0))
                             .color(TEXT),
                     );
@@ -1829,8 +1836,8 @@ impl MixerApp {
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(
-                        "Chaque appli garde son propre réglage, même quand plusieurs jouent en même \
-                         temps. Les autres suivent l'égaliseur du périphérique.",
+                        tr("Chaque appli garde son propre réglage, même quand plusieurs jouent en même \
+                         temps. Les autres suivent l'égaliseur du périphérique."),
                     )
                     .size(12.5)
                     .color(TEXT_MUTED),
@@ -1842,19 +1849,19 @@ impl MixerApp {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(
-                            RichText::new("Valide la fenêtre Windows (UAC)… le son va se couper une seconde.")
+                            RichText::new(tr("Valide la fenêtre Windows (UAC)… le son va se couper une seconde."))
                                 .color(TEXT_MUTED),
                         );
                     });
                 } else {
                     ui.horizontal(|ui| {
-                        if widgets::primary_button(ui, icon::PLUGS_CONNECTED, "Activer", true).clicked() {
+                        if widgets::primary_button(ui, icon::PLUGS_CONNECTED, tr("Activer"), true).clicked() {
                             run = Some(install);
                         }
                         ui.label(
                             RichText::new(
-                                "À faire une fois : Windows demandera ton autorisation et le son se \
-                                 coupera une seconde.",
+                                tr("À faire une fois : Windows demandera ton autorisation et le son se \
+                                 coupera une seconde."),
                             )
                             .size(12.5)
                             .color(TEXT_FAINT),
@@ -1878,9 +1885,9 @@ impl MixerApp {
             ui.horizontal(|ui| {
                 let state = self.app_eq.state(&r.exe, &seen);
                 let (dot, text) = match state {
-                    AppState::Applied => (accent(), "réglage appliqué"),
-                    AppState::Searching => (TEXT_MUTED, "reconnaissance du son…"),
-                    AppState::Quiet => (BORDER_STRONG, "ne joue pas de son"),
+                    AppState::Applied => (accent(), tr("réglage appliqué")),
+                    AppState::Searching => (TEXT_MUTED, tr("reconnaissance du son…")),
+                    AppState::Quiet => (BORDER_STRONG, tr("ne joue pas de son")),
                 };
                 let (d, _) = ui.allocate_exact_size(vec2(10.0, 28.0), Sense::hover());
                 ui.painter().circle_filled(d.center(), 4.0, dot);
@@ -1898,7 +1905,7 @@ impl MixerApp {
                     .on_hover_text(format!("{}.exe", r.exe));
                 });
                 preset_combo(ui, ("app-preset", i), r, own_curve);
-                if widgets::icon_button(ui, icon::X, false, "Retirer ce réglage").clicked() {
+                if widgets::icon_button(ui, icon::X, false, tr("Retirer ce réglage")).clicked() {
                     remove = Some(i);
                 }
                 ui.add_space(6.0);
@@ -1923,7 +1930,7 @@ impl MixerApp {
         }
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            section_label(ui, "Ajouter");
+            section_label(ui, tr("Ajouter"));
             ui.add_space(4.0);
             for exe in &free {
                 if widgets::chip(ui, &format!("+  {}", crate::loopback::app_name(exe)), false)
@@ -1940,7 +1947,7 @@ impl MixerApp {
             }
             if free.is_empty() {
                 ui.label(
-                    RichText::new("lance une appli qui joue du son, elle apparaîtra ici")
+                    RichText::new(tr("lance une appli qui joue du son, elle apparaîtra ici"))
                         .size(12.5)
                         .color(TEXT_FAINT),
                 );
@@ -1971,7 +1978,7 @@ impl MixerApp {
         let state = std::mem::replace(&mut self.update, UpdateUi::Idle);
         self.update = match state {
             UpdateUi::Checking(job, manual) if job.is_finished() => {
-                match job.join().unwrap_or_else(|_| Err("erreur interne".into())) {
+                match job.join().unwrap_or_else(|_| Err(tr("erreur interne").into())) {
                     Ok(found) => {
                         self.watch
                             .last_check
@@ -1990,7 +1997,7 @@ impl MixerApp {
                 }
             }
             UpdateUi::Downloading(job, _) if job.is_finished() => {
-                match job.join().unwrap_or_else(|_| Err("erreur interne".into())) {
+                match job.join().unwrap_or_else(|_| Err(tr("erreur interne").into())) {
                     Ok(path) => match update::launch(&path) {
                         Ok(()) => {
                             // Sauvegarde maintenant : l'installateur va fermer ce Mixeur.
@@ -2034,9 +2041,9 @@ impl MixerApp {
     /// Bouton de mise à jour de la barre de titre (à gauche des boutons de Windows).
     fn update_button(&mut self, ui: &mut Ui) -> Option<Rect> {
         let (busy, tip) = match &self.update {
-            UpdateUi::Available(r) => (false, format!("Mixeur {} est disponible : clique pour l'installer", r.version)),
-            UpdateUi::Downloading(_, r) => (true, format!("Téléchargement de Mixeur {}…", r.version)),
-            UpdateUi::Installing => (true, "Installation de la mise à jour…".to_string()),
+            UpdateUi::Available(r) => (false, trf!("Mixeur {} est disponible : clique pour l'installer", r.version)),
+            UpdateUi::Downloading(_, r) => (true, trf!("Téléchargement de Mixeur {}…", r.version)),
+            UpdateUi::Installing => (true, tr("Installation de la mise à jour…").to_string()),
             _ => return None,
         };
         let (rect, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
@@ -2097,16 +2104,12 @@ impl MixerApp {
                     ui.add_space(4.0);
                     ui.vertical(|ui| {
                         ui.label(
-                            RichText::new("Mise à jour disponible")
+                            RichText::new(tr("Mise à jour disponible"))
                                 .font(semibold(18.0))
                                 .color(TEXT),
                         );
                         ui.label(
-                            RichText::new(format!(
-                                "Mixeur {} est prêt. Tu as la version {}.",
-                                r.version,
-                                update::current_version()
-                            ))
+                            RichText::new(trf!("Mixeur {} est prêt. Tu as la version {}.", r.version, update::current_version()))
                             .color(TEXT_MUTED),
                         );
                     });
@@ -2121,34 +2124,34 @@ impl MixerApp {
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(
-                                RichText::new("Nouveautés")
+                                RichText::new(tr("Nouveautés"))
                                     .font(semibold(12.5))
                                     .color(TEXT_MUTED),
                             );
                             ui.add_space(4.0);
                             ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
-                                ui.label(RichText::new(&r.notes).size(13.0).color(TEXT));
+                                ui.label(RichText::new(update::notes_in(&r.notes, LANGS[lang::current()].1)).size(13.0).color(TEXT));
                             });
                         });
                 }
                 ui.add_space(14.0);
                 ui.label(
                     RichText::new(
-                        "Tes réglages sont gardés. Mixeur se ferme quelques secondes puis se relance tout seul.",
+                        tr("Tes réglages sont gardés. Mixeur se ferme quelques secondes puis se relance tout seul."),
                     )
                     .size(12.5)
                     .color(TEXT_FAINT),
                 );
                 ui.add_space(18.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::primary_button(ui, icon::DOWNLOAD_SIMPLE, "Mettre à jour", true)
+                    if widgets::primary_button(ui, icon::DOWNLOAD_SIMPLE, tr("Mettre à jour"), true)
                         .clicked()
                     {
                         install = true;
                     }
                     ui.add_space(6.0);
-                    if widgets::primary_button(ui, icon::CLOCK, "Plus tard", false)
-                        .on_hover_text("On te le rappellera dans 4 heures")
+                    if widgets::primary_button(ui, icon::CLOCK, tr("Plus tard"), false)
+                        .on_hover_text(tr("On te le rappellera dans 4 heures"))
                         .clicked()
                     {
                         later = true;
@@ -2176,17 +2179,17 @@ impl MixerApp {
             UpdateUi::Downloading(_, r) => (
                 icon::DOWNLOAD_SIMPLE,
                 accent(),
-                format!("Téléchargement de Mixeur {} et vérification de sa signature…", r.version),
+                trf!("Téléchargement de Mixeur {} et vérification de sa signature…", r.version),
             ),
             UpdateUi::Installing => (
                 icon::ARROW_CIRCLE_UP,
                 accent(),
-                "Installation de la mise à jour : Mixeur va se fermer puis se relancer tout seul.".into(),
+                tr("Installation de la mise à jour : Mixeur va se fermer puis se relancer tout seul.").into(),
             ),
             UpdateUi::Failed(e) => (
                 icon::WARNING_CIRCLE,
                 DANGER,
-                format!("Mise à jour impossible : {e}"),
+                trf!("Mise à jour impossible : {}", e),
             ),
             _ => return,
         };
@@ -2196,11 +2199,11 @@ impl MixerApp {
 
     /// Section "Mises à jour" des Réglages.
     fn update_settings(&mut self, ui: &mut Ui) {
-        section_label(ui, "Mises à jour");
+        section_label(ui, tr("Mises à jour"));
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new(format!("Version {}", update::current_version()))
+                RichText::new(trf!("Version {}", update::current_version()))
                     .font(semibold(13.5))
                     .color(TEXT),
             );
@@ -2214,7 +2217,7 @@ impl MixerApp {
                         widgets::primary_button(
                             ui,
                             icon::ARROWS_CLOCKWISE,
-                            "Vérifier maintenant",
+                            tr("Vérifier maintenant"),
                             false,
                         )
                     })
@@ -2229,9 +2232,9 @@ impl MixerApp {
             });
         });
         let status = match &self.update {
-            UpdateUi::UpToDate => Some(("Tu as la dernière version.".to_string(), TEXT_MUTED)),
+            UpdateUi::UpToDate => Some((tr("Tu as la dernière version.").to_string(), TEXT_MUTED)),
             UpdateUi::Available(r) => Some((
-                format!("La version {} est disponible (bouton en haut à droite).", r.version),
+                trf!("La version {} est disponible (bouton en haut à droite).", r.version),
                 accent(),
             )),
             UpdateUi::Failed(e) => Some((e.clone(), DANGER)),
@@ -2244,7 +2247,7 @@ impl MixerApp {
         ui.horizontal(|ui| {
             widgets::switch(ui, &mut self.auto_update);
             ui.label(
-                RichText::new("Vérifier automatiquement (au lancement, puis toutes les 6 heures)").color(TEXT),
+                RichText::new(tr("Vérifier automatiquement (au lancement, puis toutes les 6 heures)")).color(TEXT),
             );
         });
     }
@@ -2306,9 +2309,9 @@ impl MixerApp {
                         Color32::WHITE,
                     );
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Bienvenue dans Mixeur").font(semibold(19.0)).color(TEXT));
+                        ui.label(RichText::new(tr("Bienvenue dans Mixeur")).font(semibold(19.0)).color(TEXT));
                         ui.label(
-                            RichText::new("Égaliseur, effets de voix et soundboard, branchés directement dans Windows.")
+                            RichText::new(tr("Égaliseur, effets de voix et soundboard, branchés directement dans Windows."))
                                 .color(TEXT_MUTED),
                         );
                     });
@@ -2325,24 +2328,24 @@ impl MixerApp {
                         });
                     });
                 };
-                step(ui, "1", "Branche Mixeur sur ton casque et ton micro", "Une fenêtre Windows te demandera l'autorisation, puis le son se coupe une seconde.");
+                step(ui, "1", tr("Branche Mixeur sur ton casque et ton micro"), tr("Une fenêtre Windows te demandera l'autorisation, puis le son se coupe une seconde."));
                 ui.add_space(6.0);
-                if widgets::primary_button(ui, icon::WINDOWS_LOGO, "Intégration Windows", true).clicked() {
+                if widgets::primary_button(ui, icon::WINDOWS_LOGO, tr("Intégration Windows"), true).clicked() {
                     open_system = true;
                 }
                 ui.add_space(16.0);
-                step(ui, "2", "Choisis ta couleur", "Tu pourras la changer quand tu veux dans les Réglages.");
+                step(ui, "2", tr("Choisis ta couleur"), tr("Tu pourras la changer quand tu veux dans les Réglages."));
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                     for (name, c) in theme::PALETTE {
-                        if widgets::swatch(ui, c, self.accent == c).on_hover_text(name).clicked() {
+                        if widgets::swatch(ui, c, self.accent == c).on_hover_text(tr(name)).clicked() {
                             picked = Some(c);
                         }
                     }
                 });
                 ui.add_space(16.0);
-                step(ui, "3", "Lance-le avec Windows (conseillé)", "Il démarre caché près de l'horloge : soundboard et raccourcis toujours prêts.");
+                step(ui, "3", tr("Lance-le avec Windows (conseillé)"), tr("Il démarre caché près de l'horloge : soundboard et raccourcis toujours prêts."));
                 ui.add_space(6.0);
                 let mut auto = self.autostart;
                 ui.horizontal(|ui| {
@@ -2351,14 +2354,14 @@ impl MixerApp {
                         self.autostart = startup::is_enabled();
                         self.settings_error = res.err();
                     }
-                    ui.label(RichText::new("Lancer Mixeur au démarrage de Windows").color(TEXT));
+                    ui.label(RichText::new(tr("Lancer Mixeur au démarrage de Windows")).color(TEXT));
                 });
                 if let Some(e) = &self.settings_error {
                     widgets::notice(ui, icon::WARNING_CIRCLE, DANGER, e);
                 }
                 ui.add_space(22.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::primary_button(ui, icon::CHECK, "C'est parti", true).clicked() {
+                    if widgets::primary_button(ui, icon::CHECK, tr("C'est parti"), true).clicked() {
                         done = true;
                     }
                 });
@@ -2392,12 +2395,53 @@ impl MixerApp {
         }
     }
 
+    /// Le choix de la langue. Chaque langue est écrite dans sa propre langue : on la retrouve
+    /// même si on s'est trompé.
+    fn language_setting(&mut self, ui: &mut Ui) {
+        section_label(ui, tr("Langue"));
+        ui.add_space(4.0);
+        let auto = trf!("Automatique ({})", LANGS[lang::system()].1);
+        let shown = match &self.lang {
+            Some(code) => LANGS
+                .iter()
+                .find(|l| l.0 == code)
+                .map_or(auto.as_str(), |l| l.1),
+            None => auto.as_str(),
+        };
+        let mut picked = None;
+        egui::ComboBox::from_id_salt("language")
+            .width(220.0)
+            .height(320.0)
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                if ui
+                    .selectable_label(self.lang.is_none(), auto.as_str())
+                    .clicked()
+                {
+                    picked = Some(None);
+                }
+                for (code, name, _) in LANGS {
+                    let on = self.lang.as_deref() == Some(code);
+                    if ui.selectable_label(on, name).clicked() {
+                        picked = Some(Some(code.to_string()));
+                    }
+                }
+            });
+        if let Some(l) = picked {
+            lang::set(l.as_deref());
+            self.lang = l;
+            // "Capture de sortie · …" fait partie du nom des périphériques.
+            self.devices = engine::list_devices();
+            ui.ctx().request_repaint();
+        }
+    }
+
     fn settings_window(&mut self, ctx: &egui::Context) {
         if !self.show_settings {
             return;
         }
         let mut open = true;
-        egui::Window::new(RichText::new("Réglages").font(semibold(15.0)))
+        egui::Window::new(RichText::new(tr("Réglages")).font(semibold(15.0)))
             // Jamais par-dessus la barre du haut : elle sert à déplacer la fenêtre.
             .constrain_to(ctx.content_rect().with_min_y(56.0))
             .open(&mut open)
@@ -2411,21 +2455,23 @@ impl MixerApp {
             )
             .show(ctx, |ui| {
                 ui.set_width(460.0);
+                self.language_setting(ui);
+                ui.add_space(16.0);
                 // Couleur d'accent : la palette, ou une couleur libre.
-                section_label(ui, "Couleur de Mixeur");
+                section_label(ui, tr("Couleur de Mixeur"));
                 ui.add_space(4.0);
                 let mut picked = None;
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                     for (name, c) in theme::PALETTE {
-                        if widgets::swatch(ui, c, self.accent == c).on_hover_text(name).clicked() {
+                        if widgets::swatch(ui, c, self.accent == c).on_hover_text(tr(name)).clicked() {
                             picked = Some(c);
                         }
                     }
                     ui.add_space(6.0);
                     let mut custom = self.accent;
                     let r = egui::widgets::color_picker::color_edit_button_srgb(ui, &mut custom)
-                        .on_hover_text("Couleur personnalisée");
+                        .on_hover_text(tr("Couleur personnalisée"));
                     if r.changed() {
                         picked = Some(custom);
                     }
@@ -2452,9 +2498,9 @@ impl MixerApp {
                 let mut auto = self.autostart;
                 if row(
                     ui,
-                    "Lancer Mixeur au démarrage de Windows",
-                    "Il démarre caché, dans la zone de notification : soundboard, raccourcis et \
-                     son partagé sont prêts sans rien ouvrir.",
+                    tr("Lancer Mixeur au démarrage de Windows"),
+                    tr("Il démarre caché, dans la zone de notification : soundboard, raccourcis et \
+                     son partagé sont prêts sans rien ouvrir."),
                     &mut auto,
                 ) {
                     let res = if auto {
@@ -2463,7 +2509,7 @@ impl MixerApp {
                         startup::disable().map_err(|e| e.to_string())
                     };
                     self.autostart = startup::is_enabled();
-                    self.settings_error = res.err().map(|e| format!("Impossible : {e}"));
+                    self.settings_error = res.err().map(|e| trf!("Impossible : {}", e));
                 }
                 if self.autostart {
                     ui.add_space(6.0);
@@ -2474,19 +2520,17 @@ impl MixerApp {
                         ui,
                         icon::CHECK_CIRCLE,
                         accent(),
-                        &format!(
-                            "Mixeur est installé dans {dir} : c'est cette copie qui démarre avec \
+                        &trf!("Mixeur est installé dans {} : c'est cette copie qui démarre avec \
                              Windows. Elle se met à jour toute seule à chaque nouvelle version \
-                             que tu lances."
-                        ),
+                             que tu lances.", dir),
                     );
                 }
                 ui.add_space(14.0);
                 row(
                     ui,
-                    "Fermer = garder Mixeur dans la zone de notification",
-                    "La croix cache la fenêtre au lieu de quitter. Pour vraiment quitter : clic \
-                     droit sur l'icône → Quitter Mixeur.",
+                    tr("Fermer = garder Mixeur dans la zone de notification"),
+                    tr("La croix cache la fenêtre au lieu de quitter. Pour vraiment quitter : clic \
+                     droit sur l'icône → Quitter Mixeur."),
                     &mut self.close_to_tray,
                 );
                 if self.tray.is_none() {
@@ -2495,7 +2539,7 @@ impl MixerApp {
                         ui,
                         icon::WARNING_CIRCLE,
                         DANGER,
-                        "L'icône de notification n'a pas pu être créée : la croix quitte Mixeur.",
+                        tr("L'icône de notification n'a pas pu être créée : la croix quitte Mixeur."),
                     );
                 }
                 ui.add_space(16.0);
@@ -2503,7 +2547,7 @@ impl MixerApp {
                 ui.add_space(16.0);
                 let r = widgets::slider(
                     ui,
-                    "Latence du retour micro et du routage avancé",
+                    tr("Latence du retour micro et du routage avancé"),
                     &mut self.latency_ms,
                     10.0..=200.0,
                     30.0,
@@ -2513,7 +2557,7 @@ impl MixerApp {
                     self.needs_restart = true;
                 }
                 ui.label(
-                    RichText::new("Plus bas = plus réactif, mais risque de craquements. Sans effet sur l'APO.")
+                    RichText::new(tr("Plus bas = plus réactif, mais risque de craquements. Sans effet sur l'APO."))
                         .size(12.0)
                         .color(TEXT_FAINT),
                 );
@@ -2541,15 +2585,15 @@ impl MixerApp {
                 icon::ARROW_COUNTER_CLOCKWISE,
                 accent(),
                 if busy {
-                    "Valide la fenêtre Windows (UAC)… le son va se couper une seconde."
+                    tr("Valide la fenêtre Windows (UAC)… le son va se couper une seconde.")
                 } else {
-                    "La partie de Mixeur branchée dans Windows a une nouvelle version. Windows \
-                     demandera ton autorisation et le son se coupera une seconde."
+                    tr("La partie de Mixeur branchée dans Windows a une nouvelle version. Windows \
+                     demandera ton autorisation et le son se coupera une seconde.")
                 },
             );
             ui.add_space(6.0);
             if !busy
-                && widgets::primary_button(ui, icon::ARROW_COUNTER_CLOCKWISE, "Mettre à jour", true)
+                && widgets::primary_button(ui, icon::ARROW_COUNTER_CLOCKWISE, tr("Mettre à jour"), true)
                     .clicked()
             {
                 self.run_admin(args);
@@ -2578,11 +2622,8 @@ impl MixerApp {
             let Some(dev) = &input.device else { continue };
             for (b, bus) in self.buses.iter().enumerate() {
                 if input.routes[b] && bus.device.as_ref() == Some(dev) {
-                    let msg = format!(
-                        "« {} » capture ce que joue « {} » et y est renvoyée : tu entends le son en double. \
-                         Coupe {} sur cette entrée, ou passe par un câble virtuel.",
-                        input.name, bus.name, BUS_LABELS[b]
-                    );
+                    let msg = trf!("« {} » capture ce que joue « {} » et y est renvoyée : tu entends le son en double. \
+                         Coupe {} sur cette entrée, ou passe par un câble virtuel.", input.name, bus.name, BUS_LABELS[b]);
                     widgets::notice(ui, icon::WARNING_CIRCLE, accent(), &msg);
                     ui.add_space(6.0);
                 }
@@ -2594,8 +2635,8 @@ impl MixerApp {
                 ui,
                 icon::WINDOWS_LOGO,
                 accent(),
-                "Commence par brancher Mixeur sur tes périphériques : bouton Windows en haut à droite \
-                 (Intégration Windows), puis Activer sur ton casque et ton micro.",
+                tr("Commence par brancher Mixeur sur tes périphériques : bouton Windows en haut à droite \
+                 (Intégration Windows), puis Activer sur ton casque et ton micro."),
             );
             ui.add_space(6.0);
         }
@@ -2612,7 +2653,7 @@ impl MixerApp {
                     group(
                         ui,
                         "Windows",
-                        "Traités par l'APO, même Mixeur fermé",
+                        tr("Traités par l'APO, même Mixeur fermé"),
                         None,
                         |ui| {
                             for i in 0..self.system.len() {
@@ -2663,11 +2704,11 @@ impl MixerApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icon::FLOW_ARROW).size(17.0).color(if self.advanced_routing { accent() } else { TEXT_MUTED }));
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Routage avancé").font(semibold(14.0)).color(TEXT));
+                        ui.label(RichText::new(tr("Routage avancé")).font(semibold(14.0)).color(TEXT));
                         ui.label(
                             RichText::new(
-                                "Table de mixage façon Voicemeeter : envoyer un périphérique vers un autre \
-                                 (câble virtuel, double sortie…). Inutile pour l'EQ, les effets et la soundboard.",
+                                tr("Table de mixage façon Voicemeeter : envoyer un périphérique vers un autre \
+                                 (câble virtuel, double sortie…). Inutile pour l'EQ, les effets et la soundboard."),
                             )
                             .size(12.0)
                             .color(TEXT_MUTED),
@@ -2676,7 +2717,7 @@ impl MixerApp {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         widgets::switch(ui, &mut self.advanced_routing);
                         if self.advanced_routing
-                            && widgets::icon_button(ui, icon::ARROWS_CLOCKWISE, false, "Rafraîchir les périphériques")
+                            && widgets::icon_button(ui, icon::ARROWS_CLOCKWISE, false, tr("Rafraîchir les périphériques"))
                                 .clicked()
                         {
                             self.devices = engine::list_devices();
@@ -2701,7 +2742,7 @@ impl MixerApp {
             .show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 14.0;
-                    group(ui, "Entrées", "Ce que Mixeur capte", Some(&mut add), |ui| {
+                    group(ui, tr("Entrées"), tr("Ce que Mixeur capte"), Some(&mut add), |ui| {
                         for i in 0..self.inputs.len() {
                             if i > 0 {
                                 strip_divider(ui);
@@ -2727,7 +2768,7 @@ impl MixerApp {
                             }
                         }
                     });
-                    group(ui, "Sorties", "Où Mixeur envoie le son", None, |ui| {
+                    group(ui, tr("Sorties"), tr("Où Mixeur envoie le son"), None, |ui| {
                         for b in 0..self.buses.len() {
                             if b > 0 {
                                 strip_divider(ui);
@@ -2756,7 +2797,7 @@ impl MixerApp {
         if add {
             let n = self.inputs.len() + 1;
             self.inputs.push(Channel::new(
-                &format!("Entrée {n}"),
+                &trf!("Entrée {}", n),
                 ChannelKind::Generic,
                 None,
                 [true, false, false],
@@ -2801,13 +2842,13 @@ fn group(
                             let r = ui
                                 .add(
                                     egui::Label::new(
-                                        RichText::new(format!("{}  Entrée", icon::PLUS))
+                                        RichText::new(trf!("{}  Entrée", icon::PLUS))
                                             .size(12.0)
                                             .color(TEXT_MUTED),
                                     )
                                     .sense(Sense::click()),
                                 )
-                                .on_hover_text("Ajouter une entrée (micro, câble, appli…)")
+                                .on_hover_text(tr("Ajouter une entrée (micro, câble, appli…)"))
                                 .on_hover_cursor(CursorIcon::PointingHand);
                             if r.clicked() {
                                 *add = true;
@@ -2847,10 +2888,10 @@ enum Caption {
 fn caption_button(ui: &mut Ui, kind: Caption, height: f32) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(46.0, height), Sense::click());
     let tip = match kind {
-        Caption::Minimize => "Réduire",
-        Caption::Maximize if crate::titlebar::is_maximized() => "Restaurer",
-        Caption::Maximize => "Agrandir",
-        Caption::Close => "Fermer",
+        Caption::Minimize => tr("Réduire"),
+        Caption::Maximize if crate::titlebar::is_maximized() => tr("Restaurer"),
+        Caption::Maximize => tr("Agrandir"),
+        Caption::Close => tr("Fermer"),
     };
     let resp = resp.on_hover_text(tip);
     let p = ui.painter();
@@ -2911,8 +2952,11 @@ impl eframe::App for MixerApp {
         for s in &mut self.system {
             s.sync(dt, self.app_eq.is_active(&s.guid));
         }
-        self.app_eq
-            .set_outputs(self.system.iter().filter_map(SysStrip::output).collect());
+        // (Debug : une fenêtre de démonstration ne touche pas aux flux du vrai Mixeur.)
+        if !(cfg!(debug_assertions) && std::env::var_os("MIXEUR_PAGE").is_some()) {
+            self.app_eq
+                .set_outputs(self.system.iter().filter_map(SysStrip::output).collect());
+        }
         self.app_eq.set_rules(&self.app_rules);
         let mic_guid = self
             .system
@@ -2976,7 +3020,7 @@ impl eframe::App for MixerApp {
                                 .as_ref()
                                 .and_then(|id| self.devices.outputs.iter().find(|d| &d.id == id))
                                 .map(|d| short_name(&d.name))
-                                .unwrap_or_else(|| "ta sortie par défaut".into());
+                                .unwrap_or_else(|| tr("ta sortie par défaut").into());
                             let ctx = mic.map(|m| MicCtx {
                                 name: &m.ch.name,
                                 voice: &mut m.voice,
@@ -3031,7 +3075,7 @@ impl eframe::App for MixerApp {
                     // Debug seulement (MIXEUR_PAGE=7) : l'égaliseur par application, avec des exemples.
                     7 if cfg!(debug_assertions) => {
                         if self.app_rules.is_empty() {
-                            for (exe, name) in [("FortniteClient-Win64-Shipping", "Jeu · pas"), ("Spotify", "Hi-Fi")] {
+                            for (exe, name) in [("FortniteClient-Win64-Shipping", tr("Jeu · pas")), ("Spotify", tr("Hi-Fi"))] {
                                 self.app_rules.push(AppRule {
                                     exe: exe.into(),
                                     preset: name.into(),
@@ -3059,7 +3103,7 @@ impl eframe::App for MixerApp {
                                 outdated: false,
                                 monitor_on: &mut self.monitor_on,
                                 monitor_db: &mut self.monitor_db,
-                                monitor_out: "Casque".into(),
+                                monitor_out: tr("Casque").into(),
                             };
                             self.studio.mic_page(ui, Some(ctx), &mut open_system);
                         });
@@ -3165,7 +3209,7 @@ impl eframe::App for MixerApp {
 fn short_name(name: &str) -> String {
     // "Casque (Realtek(R) Audio)" → "Casque" ; "Capture de sortie · Casque (…)" → "Capture · Casque"
     let base = name.split(" (").next().unwrap_or(name);
-    base.replace("Capture de sortie", "Capture")
+    base.replace(tr("Capture de sortie"), tr("Capture"))
 }
 
 fn device_combo(
@@ -3182,7 +3226,7 @@ fn device_combo(
         Some(d) => RichText::new(short_name(&d.name))
             .size(12.5)
             .color(TEXT_MUTED),
-        None => RichText::new("Choisir…").size(12.5).color(TEXT_FAINT),
+        None => RichText::new(tr("Choisir…")).size(12.5).color(TEXT_FAINT),
     };
     let mut changed = false;
     // Discret : pas de cadre, juste le nom et une flèche ; un fond apparaît au survol.
@@ -3199,7 +3243,7 @@ fn device_combo(
         .show_ui(ui, |ui| {
             ui.spacing_mut().button_padding = vec2(10.0, 6.0);
             ui.set_min_width(300.0);
-            if ui.selectable_label(current.is_none(), "Aucun").clicked() {
+            if ui.selectable_label(current.is_none(), tr("Aucun")).clicked() {
                 *current = None;
                 changed = true;
             }

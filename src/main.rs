@@ -9,6 +9,7 @@ mod filepick;
 mod hotkeys;
 mod install;
 mod logo;
+mod lang;
 mod loopback;
 mod micfeed;
 mod presets;
@@ -113,6 +114,9 @@ fn main() -> eframe::Result {
     if let Some(code) = system::run_admin_command(&args) {
         std::process::exit(code);
     }
+    // La langue, avant la première fenêtre (et le raccourci créé par l'installation).
+    let config = config::load();
+    lang::set(config.as_ref().and_then(|c| c.lang.as_deref()));
     if let Some(code) = startup::run_cli(&args) {
         std::process::exit(code);
     }
@@ -124,16 +128,16 @@ fn main() -> eframe::Result {
         Some("--setup") => {
             let update = args.iter().any(|a| a == "--update");
             let title = if update {
-                "Mise à jour de Mixeur"
+                lang::tr("Mise à jour de Mixeur")
             } else {
-                "Installation de Mixeur"
+                lang::tr("Installation de Mixeur")
             };
             return setup_ui::run(title, [660.0, 500.0], move || {
                 Box::new(setup_ui::SetupApp::new(update))
             });
         }
         Some("--uninstall") => {
-            return setup_ui::run("Désinstaller Mixeur", [620.0, 500.0], || {
+            return setup_ui::run(lang::tr("Désinstaller Mixeur"), [620.0, 500.0], || {
                 Box::new(setup_ui::UninstallApp::new())
             });
         }
@@ -144,7 +148,7 @@ fn main() -> eframe::Result {
     }
     startup::maintain();
     // La couleur d'accent choisie, dès la première image (fenêtre, icône).
-    let accent = config::load()
+    let accent = config
         .and_then(|c| c.accent)
         .unwrap_or(theme::PALETTE[0].1);
     theme::set_accent_value(accent);

@@ -11,6 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::lang::tr;
+use crate::trf;
+
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use windows::Win32::Networking::WinHttp::*;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -52,7 +55,7 @@ pub fn is_newer(remote: &str, local: &str) -> bool {
 fn http_get(url: &str, accept: &str) -> Result<(u32, Vec<u8>), String> {
     let rest = url
         .strip_prefix("https://")
-        .ok_or("seules les adresses https sont acceptées")?;
+        .ok_or(tr("seules les adresses https sont acceptées"))?;
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let path = format!("/{path}");
     unsafe {
@@ -64,7 +67,7 @@ fn http_get(url: &str, accept: &str) -> Result<(u32, Vec<u8>), String> {
             0,
         );
         if session.is_null() {
-            return Err("WinHTTP indisponible".into());
+            return Err(tr("WinHTTP indisponible").into());
         }
         let close = |h: *mut core::ffi::c_void| {
             if !h.is_null() {
@@ -92,15 +95,15 @@ fn http_get(url: &str, accept: &str) -> Result<(u32, Vec<u8>), String> {
         };
         let result = (|| -> Result<(u32, Vec<u8>), String> {
             if request.is_null() {
-                return Err(format!("connexion à {host} impossible"));
+                return Err(trf!("connexion à {} impossible", host));
             }
             let headers: Vec<u16> = format!("Accept: {accept}\r\nUser-Agent: Mixeur-Updater\r\n")
                 .encode_utf16()
                 .collect();
             WinHttpSendRequest(request, Some(&headers), None, 0, 0, 0)
-                .map_err(|e| format!("pas de connexion Internet ? ({e})"))?;
+                .map_err(|e| trf!("pas de connexion Internet ? ({})", e))?;
             WinHttpReceiveResponse(request, std::ptr::null_mut())
-                .map_err(|e| format!("pas de réponse de {host} ({e})"))?;
+                .map_err(|e| trf!("pas de réponse de {} ({})", host, e))?;
             let mut status = 0u32;
             let mut size = 4u32;
             let mut index = 0u32;
@@ -148,10 +151,10 @@ pub fn check() -> Result<Option<Release>, String> {
         return Ok(None); // aucune version publiée pour l'instant
     }
     if status != 200 {
-        return Err(format!("GitHub a répondu {status}"));
+        return Err(trf!("GitHub a répondu {}", status));
     }
     let json: serde_json::Value =
-        serde_json::from_slice(&body).map_err(|e| format!("réponse illisible ({e})"))?;
+        serde_json::from_slice(&body).map_err(|e| trf!("réponse illisible ({})", e))?;
     let version = json["tag_name"]
         .as_str()
         .unwrap_or("")
@@ -171,9 +174,7 @@ pub fn check() -> Result<Option<Release>, String> {
     let (Some(setup_url), Some(sig_url)) =
         (asset(SETUP_ASSET), asset(&format!("{SETUP_ASSET}.sig")))
     else {
-        return Err(format!(
-            "la version {version} est incomplète (installateur ou signature manquant)"
-        ));
+        return Err(trf!("la version {} est incomplète (installateur ou signature manquant)", version));
     };
     Ok(Some(Release {
         version,
@@ -211,11 +212,11 @@ pub fn download(r: &Release) -> Result<PathBuf, String> {
     let (s1, setup) = http_get(&r.setup_url, "application/octet-stream")?;
     let (s2, sig) = http_get(&r.sig_url, "application/octet-stream")?;
     if s1 != 200 || s2 != 200 || setup.is_empty() {
-        return Err(format!("téléchargement impossible (réponses {s1} / {s2})"));
+        return Err(trf!("téléchargement impossible (réponses {} / {})", s1, s2));
     }
     if !signature_ok(&setup, &String::from_utf8_lossy(&sig)) {
         return Err(
-            "la mise à jour téléchargée n'est pas signée avec ta clé : elle est refusée par sécurité."
+            tr("la mise à jour téléchargée n'est pas signée avec ta clé : elle est refusée par sécurité.")
                 .into(),
         );
     }
@@ -224,6 +225,16 @@ pub fn download(r: &Release) -> Result<PathBuf, String> {
     let path = dir.join(SETUP_ASSET);
     std::fs::write(&path, setup).map_err(|e| e.to_string())?;
     Ok(path)
+}
+
+/// Les nouveautés dans la langue voulue. Les notes ont une partie par langue, sous un titre
+/// `## English`, `## Français`… ; à défaut l'anglais, et sans titre, tout le texte.
+pub fn notes_in<'a>(notes: &'a str, language: &str) -> &'a str {
+    let part = |name: &str| {
+        let mut parts = notes.split("## ").skip(1);
+        parts.find_map(|p| p.trim_start().strip_prefix(name)).map(str::trim)
+    };
+    part(language).or_else(|| part("English")).unwrap_or(notes)
 }
 
 /// Vérification automatique : au lancement, puis toutes les 6 heures.
@@ -330,12 +341,21 @@ pub fn launch(setup: &Path) -> Result<(), String> {
         .arg("--update")
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("lancement de la mise à jour impossible : {e}"))
+        .map_err(|e| trf!("lancement de la mise à jour impossible : {}", e))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_follow_the_language() {
+        let n = "## English\r\n- Hello\r\n- You\r\n\r\n## Français\r\n- Salut";
+        assert_eq!(notes_in(n, "Français"), "- Salut");
+        assert_eq!(notes_in(n, "English"), "- Hello\r\n- You");
+        assert_eq!(notes_in(n, "Deutsch"), "- Hello\r\n- You");
+        assert_eq!(notes_in("- vieilles notes", "English"), "- vieilles notes");
+    }
 
     #[test]
     fn versions_compare() {

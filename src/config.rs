@@ -68,6 +68,9 @@ pub struct AppConfig {
     /// Égaliseur par application.
     #[serde(default)]
     pub app_rules: Vec<crate::appeq::AppRule>,
+    /// Langue choisie ("fr", "en"…) ; absente = celle de Windows.
+    #[serde(default)]
+    pub lang: Option<String>,
 }
 
 fn yes() -> bool {

@@ -23,6 +23,8 @@ use cpal::{
 use ringbuf::traits::{Producer, Split};
 use ringbuf::{HeapProd, HeapRb};
 
+use crate::lang::tr;
+use crate::trf;
 use crate::dsp::chain::Chain;
 use crate::dsp::link::Link;
 use crate::dsp::params::{NB_BUSES, StripParams};
@@ -89,7 +91,7 @@ pub fn list_devices() -> DeviceList {
             // Avec WASAPI, ouvrir une sortie en entrée = capturer ce qu'elle joue.
             loopbacks.push(DeviceInfo {
                 id,
-                name: format!("Capture de sortie · {name}"),
+                name: trf!("Capture de sortie · {}", name),
             });
         }
     }
@@ -133,9 +135,9 @@ pub fn find_device(id: &str) -> anyhow::Result<Device> {
     let host = cpal::default_host();
     let parsed = id
         .parse()
-        .map_err(|_| anyhow!("identifiant de périphérique invalide"))?;
+        .map_err(|_| anyhow!(tr("identifiant de périphérique invalide")))?;
     host.device_by_id(&parsed)
-        .context("périphérique introuvable (débranché ?)")
+        .context(tr("périphérique introuvable (débranché ?)"))
 }
 
 struct OpenedInput {
@@ -158,7 +160,7 @@ pub fn start(inputs: &[ChannelSpec], buses: &[ChannelSpec], latency_ms: f32) -> 
                 let config = device
                     .default_input_config()
                     .or_else(|_| device.default_output_config())
-                    .context("format d'entrée introuvable")?;
+                    .context(tr("format d'entrée introuvable"))?;
                 Ok(OpenedInput { device, config })
             });
             res.map_err(|e| status.error(format!("{} : {e:#}", ch.name)))
@@ -220,7 +222,7 @@ pub fn start(inputs: &[ChannelSpec], buses: &[ChannelSpec], latency_ms: f32) -> 
 
     for s in &streams {
         if let Err(e) = s.play() {
-            status.error(format!("démarrage d'un flux : {e}"));
+            status.error(trf!("démarrage d'un flux : {}", e));
         }
     }
 
@@ -264,7 +266,7 @@ fn build_input_any(
         SampleFormat::F32 => build_input::<f32>(&input.device, &config, params, prods, &st),
         SampleFormat::I16 => build_input::<i16>(&input.device, &config, params, prods, &st),
         SampleFormat::I32 => build_input::<i32>(&input.device, &config, params, prods, &st),
-        other => Err(anyhow!("format d'entrée non géré : {other}")),
+        other => Err(anyhow!(trf!("format d'entrée non géré : {}", other))),
     }
 }
 

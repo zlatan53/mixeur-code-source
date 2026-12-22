@@ -14,6 +14,8 @@ use eframe::egui::{
 use egui_phosphor::regular as icon;
 use mixeur_dsp::voice::{NOTE_NAMES, SCALES, VoiceSettings};
 
+use crate::lang::tr;
+use crate::trf;
 use crate::config::{SoundConfig, StudioConfig};
 use crate::filepick;
 use crate::hotkeys::{Action, Binding, Hotkey, Hotkeys};
@@ -105,7 +107,7 @@ fn decode_job(paths: Vec<PathBuf>) -> DecodeJob {
 fn display_name(path: &std::path::Path) -> String {
     path.file_stem()
         .map(|s| s.to_string_lossy().replace(['_', '-'], " "))
-        .unwrap_or_else(|| "Son".into())
+        .unwrap_or_else(|| tr("Son").into())
 }
 
 impl Studio {
@@ -401,7 +403,7 @@ impl Studio {
     fn capture_modal(&mut self, ctx: &egui::Context) {
         let Some(target) = self.capturing else { return };
         let what = match target {
-            Target::StopAll => "Tout arrêter".to_string(),
+            Target::StopAll => tr("Tout arrêter").to_string(),
             Target::Sound(id) => self
                 .sounds
                 .iter()
@@ -421,24 +423,24 @@ impl Studio {
                     ui.label(RichText::new(icon::KEYBOARD).size(34.0).color(accent()));
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new(format!("Raccourci pour « {what} »"))
+                        RichText::new(trf!("Raccourci pour « {} »", what))
                             .font(semibold(15.0))
                             .color(TEXT),
                     );
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Appuie sur la combinaison voulue").color(TEXT_MUTED));
+                    ui.label(RichText::new(tr("Appuie sur la combinaison voulue")).color(TEXT_MUTED));
                     ui.add_space(10.0);
                     ui.label(
                         RichText::new(
-                            "Exemples : Ctrl+Maj+1, Alt+F5, ou F13…F24 seules (touches macro).\n\
+                            tr("Exemples : Ctrl+Maj+1, Alt+F5, ou F13…F24 seules (touches macro).\n\
                              Évite Ctrl+Alt : sur un clavier AZERTY c'est AltGr (@, #, {…).\n\
-                             Échap pour annuler.",
+                             Échap pour annuler."),
                         )
                         .size(12.0)
                         .color(TEXT_FAINT),
                     );
                     ui.add_space(12.0);
-                    if widgets::primary_button(ui, icon::X, "Annuler", false).clicked() {
+                    if widgets::primary_button(ui, icon::X, tr("Annuler"), false).clicked() {
                         self.capturing = None;
                     }
                 });
@@ -480,8 +482,8 @@ impl Studio {
                 ui,
                 icon::WARNING_CIRCLE,
                 DANGER,
-                "L'APO chargé par Windows date d'une ancienne version de Mixeur. Ouvre Intégration \
-                 Windows et clique « Mettre à jour » pour profiter des effets de voix.",
+                tr("L'APO chargé par Windows date d'une ancienne version de Mixeur. Ouvre Intégration \
+                 Windows et clique « Mettre à jour » pour profiter des effets de voix."),
             );
             ui.add_space(10.0);
         }
@@ -491,12 +493,9 @@ impl Studio {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(icon::MICROPHONE_STAGE).size(20.0).color(accent()));
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Effets de voix").font(semibold(16.0)).color(TEXT));
+                    ui.label(RichText::new(tr("Effets de voix")).font(semibold(16.0)).color(TEXT));
                     ui.label(
-                        RichText::new(format!(
-                            "{} · appliqués dans toutes les applis (Discord, OBS, jeux…), même Mixeur fermé",
-                            mic.name
-                        ))
+                        RichText::new(trf!("{} · appliqués dans toutes les applis (Discord, OBS, jeux…), même Mixeur fermé", mic.name))
                         .size(12.5)
                         .color(TEXT_MUTED),
                     );
@@ -509,7 +508,7 @@ impl Studio {
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                section_label(ui, "Préréglages");
+                section_label(ui, tr("Préréglages"));
                 ui.add_space(4.0);
                 for (name, preset) in presets() {
                     // Les préréglages ne touchent pas à la suppression de bruit.
@@ -561,13 +560,13 @@ impl Studio {
                 );
                 ui.vertical(|ui| {
                     ui.label(
-                        RichText::new("Envoyer le son de tes applis dans le micro")
+                        RichText::new(tr("Envoyer le son de tes applis dans le micro"))
                             .font(semibold(14.5))
                             .color(TEXT),
                     );
                     ui.label(
                         RichText::new(
-                            "Fais écouter ta musique ou ton jeu à tes potes, mélangé à ta voix.",
+                            tr("Fais écouter ta musique ou ton jeu à tes potes, mélangé à ta voix."),
                         )
                         .size(12.5)
                         .color(TEXT_MUTED),
@@ -577,7 +576,7 @@ impl Studio {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                for (k, label) in ["Coupé", "Applis choisies", "Tout le PC"]
+                for (k, label) in [tr("Coupé"), tr("Applis choisies"), tr("Tout le PC")]
                     .iter()
                     .enumerate()
                 {
@@ -590,7 +589,7 @@ impl Studio {
                     ui.set_width(260.0);
                     widgets::slider(
                         ui,
-                        "Volume dans le micro",
+                        tr("Volume dans le micro"),
                         &mut self.share_volume,
                         0.0..=1.5,
                         0.6,
@@ -616,7 +615,7 @@ impl Studio {
                     }
                     if names.is_empty() {
                         ui.label(
-                            RichText::new("Aucune appli ne joue de son. Lance ta musique ou ton jeu, il apparaîtra ici.")
+                            RichText::new(tr("Aucune appli ne joue de son. Lance ta musique ou ton jeu, il apparaîtra ici."))
                                 .color(TEXT_FAINT),
                         );
                     }
@@ -639,8 +638,8 @@ impl Studio {
                     ui,
                     icon::WARNING_CIRCLE,
                     accent(),
-                    "Tout ce que tu entends part dans le micro, y compris la voix des gens en appel : \
-                     ils s'entendraient eux-mêmes. Pendant un appel, préfère « Applis choisies ».",
+                    tr("Tout ce que tu entends part dans le micro, y compris la voix des gens en appel : \
+                     ils s'entendraient eux-mêmes. Pendant un appel, préfère « Applis choisies »."),
                 ),
                 _ => {}
             }
@@ -650,12 +649,12 @@ impl Studio {
                     ui,
                     icon::WARNING_CIRCLE,
                     DANGER,
-                    &format!("Capture de {name} impossible : {err}"),
+                    &trf!("Capture de {} impossible : {}", name, err),
                 );
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                section_label(ui, "Envoyé dans le micro");
+                section_label(ui, tr("Envoyé dans le micro"));
                 widgets::hmeter(ui, self.level, 220.0);
             });
         });
@@ -669,11 +668,11 @@ impl Studio {
                 ui,
                 icon::INFO,
                 TEXT_MUTED,
-                "Pour que les autres entendent tes sons, active l'APO sur ton micro (Intégration Windows). \
-                 En attendant, les sons ne jouent que dans ton casque.",
+                tr("Pour que les autres entendent tes sons, active l'APO sur ton micro (Intégration Windows). \
+                 En attendant, les sons ne jouent que dans ton casque."),
             );
             ui.add_space(6.0);
-            if widgets::primary_button(ui, icon::WINDOWS_LOGO, "Intégration Windows", false)
+            if widgets::primary_button(ui, icon::WINDOWS_LOGO, tr("Intégration Windows"), false)
                 .clicked()
             {
                 *open_system = true;
@@ -687,23 +686,23 @@ impl Studio {
                 let picking = self.picking.is_some();
                 let r = ui
                     .add_enabled_ui(!picking, |ui| {
-                        widgets::primary_button(ui, icon::PLUS, "Ajouter des sons", true)
+                        widgets::primary_button(ui, icon::PLUS, tr("Ajouter des sons"), true)
                     })
                     .inner;
                 if r.clicked() {
                     self.picking = Some(std::thread::spawn(filepick::pick_audio_files));
                 }
-                if widgets::primary_button(ui, icon::STOP, "Tout arrêter", false).clicked() {
+                if widgets::primary_button(ui, icon::STOP, tr("Tout arrêter"), false).clicked() {
                     self.stop_all();
                 }
                 let failed = self.failed_hotkeys();
                 let stop_label = self
                     .stop_hotkey
-                    .map_or("Raccourci…".to_string(), |h| h.label());
+                    .map_or(tr("Raccourci…").to_string(), |h| h.label());
                 let r = widgets::chip(ui, &stop_label, self.stop_hotkey.is_some())
                     .on_hover_text(match self.stop_hotkey {
-                        Some(h) if failed.contains(&h) => "Déjà utilisé par une autre appli : choisis-en un autre.",
-                        _ => "Raccourci global pour « Tout arrêter » (clic pour le changer, clic droit pour le retirer)",
+                        Some(h) if failed.contains(&h) => tr("Déjà utilisé par une autre appli : choisis-en un autre."),
+                        _ => tr("Raccourci global pour « Tout arrêter » (clic pour le changer, clic droit pour le retirer)"),
                     });
                 if r.clicked() {
                     self.capturing = Some(Target::StopAll);
@@ -716,7 +715,7 @@ impl Studio {
                     ui.set_width(220.0);
                     widgets::slider(
                         ui,
-                        "Dans le micro",
+                        tr("Dans le micro"),
                         &mut self.board_mic,
                         0.0..=1.5,
                         0.8,
@@ -730,7 +729,7 @@ impl Studio {
                     ui.add_enabled_ui(!mic_monitor, |ui| {
                         widgets::slider(
                             ui,
-                            "Dans ton casque",
+                            tr("Dans ton casque"),
                             &mut self.board_monitor,
                             0.0..=1.5,
                             0.5,
@@ -739,7 +738,7 @@ impl Studio {
                     })
                     .response
                     .on_disabled_hover_text(
-                        "« M'entendre dans le casque » est actif : tes sons passent déjà par ton micro.",
+                        tr("« M'entendre dans le casque » est actif : tes sons passent déjà par ton micro."),
                     );
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -750,16 +749,16 @@ impl Studio {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(
-                        "Clic : jouer · clic droit : raccourci, volume, renommer, retirer · les raccourcis marchent \
-                     partout, même en jeu · glisse des fichiers audio sur la fenêtre pour les ajouter",
+                        tr("Clic : jouer · clic droit : raccourci, volume, renommer, retirer · les raccourcis marchent \
+                     partout, même en jeu · glisse des fichiers audio sur la fenêtre pour les ajouter"),
                     )
                     .size(12.0)
                     .color(TEXT_FAINT),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if !self.sounds.is_empty()
-                        && widgets::chip(ui, "Raccourcis auto (Ctrl+Maj+1…9)", false)
-                            .on_hover_text("Donne Ctrl+Maj+1 à 9 aux premiers sons sans raccourci, et Ctrl+Maj+0 à « Tout arrêter ».")
+                        && widgets::chip(ui, tr("Raccourcis auto (Ctrl+Maj+1…9)"), false)
+                            .on_hover_text(tr("Donne Ctrl+Maj+1 à 9 aux premiers sons sans raccourci, et Ctrl+Maj+0 à « Tout arrêter »."))
                             .clicked()
                     {
                         self.auto_hotkeys();
@@ -873,8 +872,8 @@ impl Studio {
         p.with_clip_rect(name_rect)
             .galley(name_rect.min, name, TEXT);
         let sub = match (&s.error, ready) {
-            (Some(_), _) => "illisible".to_string(),
-            (None, false) => "chargement…".to_string(),
+            (Some(_), _) => tr("illisible").to_string(),
+            (None, false) => tr("chargement…").to_string(),
             (None, true) => format!("{:.1} s", s.duration()),
         };
         p.text(
@@ -900,7 +899,7 @@ impl Studio {
         let resp = match (&s.error, hk_failed) {
             (Some(e), _) => resp.on_hover_text(e.clone()),
             (None, true) => resp.on_hover_text(
-                "Ce raccourci est déjà utilisé par une autre appli : clic droit → Raccourci pour en choisir un autre.",
+                tr("Ce raccourci est déjà utilisé par une autre appli : clic droit → Raccourci pour en choisir un autre."),
             ),
             _ => resp,
         };
@@ -920,40 +919,40 @@ impl Studio {
                 ui.label(RichText::new(&s.name).font(semibold(13.0)).color(TEXT));
             }
             ui.add_space(4.0);
-            widgets::slider(ui, "Volume", &mut s.volume, 0.0..=1.5, 1.0, pct);
+            widgets::slider(ui, tr("Volume"), &mut s.volume, 0.0..=1.5, 1.0, pct);
             ui.add_space(8.0);
             let current = s.hotkey;
             ui.horizontal(|ui| {
-                section_label(ui, "Raccourci");
+                section_label(ui, tr("Raccourci"));
                 ui.label(
-                    RichText::new(current.map_or("aucun".to_string(), |h| h.label()))
+                    RichText::new(current.map_or(tr("aucun").to_string(), |h| h.label()))
                         .font(mono(12.0))
                         .color(if current.is_some() { TEXT } else { TEXT_FAINT }),
                 );
             });
             ui.horizontal(|ui| {
-                if ui.button(format!("{}  Définir…", icon::KEYBOARD)).clicked() {
+                if ui.button(trf!("{}  Définir…", icon::KEYBOARD)).clicked() {
                     self.capturing = Some(Target::Sound(id));
                     ui.close();
                 }
-                if current.is_some() && ui.button("Retirer le raccourci").clicked() {
+                if current.is_some() && ui.button(tr("Retirer le raccourci")).clicked() {
                     self.assign(Target::Sound(id), None);
                 }
             });
             ui.add_space(6.0);
             if ui
-                .button(format!("{}  Renommer", icon::PENCIL_SIMPLE))
+                .button(trf!("{}  Renommer", icon::PENCIL_SIMPLE))
                 .clicked()
             {
                 self.renaming = Some(id);
             }
-            if ui.button(format!("{}  Arrêter", icon::STOP)).clicked() {
+            if ui.button(trf!("{}  Arrêter", icon::STOP)).clicked() {
                 self.feed.player.stop(id);
                 self.sounds[i].started = None;
                 ui.close();
             }
             if ui
-                .button(RichText::new(format!("{}  Retirer", icon::TRASH)).color(DANGER))
+                .button(RichText::new(trf!("{}  Retirer", icon::TRASH)).color(DANGER))
                 .clicked()
             {
                 removed = true;
@@ -972,7 +971,7 @@ fn pct(x: f32) -> String {
 
 fn note_name(f: f32) -> String {
     let midi = (69.0 + 12.0 * (f / 440.0).log2()).round() as i32;
-    let n = NOTE_NAMES[midi.rem_euclid(12) as usize];
+    let n = tr(NOTE_NAMES[midi.rem_euclid(12) as usize]);
     format!("{n}{}", midi / 12 - 1)
 }
 
@@ -1021,33 +1020,33 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
         0 => {
             // La note chantée remplace la description quand l'autotune entend ta voix.
             let sub = if v.tune_on && pitch > 0.0 {
-                format!("Tu chantes : {}  ({pitch:.0} Hz)", note_name(pitch))
+                trf!("Tu chantes : {}  ({} Hz)", note_name(pitch), format_args!("{pitch:.0}"))
             } else {
-                "Cale ta voix sur les notes".to_string()
+                tr("Cale ta voix sur les notes").to_string()
             };
             fx_card(ui, w, 0, &sub, Some(&mut v.tune_on), |ui| {
                 let inner = ui.available_width();
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     ui.vertical(|ui| {
-                        section_label(ui, "Tonalité");
+                        section_label(ui, tr("Tonalité"));
                         egui::ComboBox::from_id_salt("tune-key")
                             .width(78.0)
-                            .selected_text(NOTE_NAMES[v.tune_key as usize % 12])
+                            .selected_text(tr(NOTE_NAMES[v.tune_key as usize % 12]))
                             .show_ui(ui, |ui| {
                                 for (k, n) in NOTE_NAMES.iter().enumerate() {
-                                    ui.selectable_value(&mut v.tune_key, k as u32, *n);
+                                    ui.selectable_value(&mut v.tune_key, k as u32, tr(n));
                                 }
                             });
                     });
                     ui.vertical(|ui| {
-                        section_label(ui, "Gamme");
+                        section_label(ui, tr("Gamme"));
                         egui::ComboBox::from_id_salt("tune-scale")
                             .width((inner - 78.0 - 30.0).max(90.0))
-                            .selected_text(SCALES[v.tune_scale as usize % SCALES.len()].0)
+                            .selected_text(tr(SCALES[v.tune_scale as usize % SCALES.len()].0))
                             .show_ui(ui, |ui| {
                                 for (k, (n, _)) in SCALES.iter().enumerate() {
-                                    ui.selectable_value(&mut v.tune_scale, k as u32, *n);
+                                    ui.selectable_value(&mut v.tune_scale, k as u32, tr(n));
                                 }
                             });
                     });
@@ -1055,31 +1054,31 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
                 ui.add_space(4.0);
                 widgets::slider(
                     ui,
-                    "Vitesse",
+                    tr("Vitesse"),
                     &mut v.tune_speed_ms,
                     0.0..=200.0,
                     20.0,
                     |x| {
                         if x < 1.0 {
-                            "robot".into()
+                            tr("robot").into()
                         } else {
                             format!("{x:.0} ms")
                         }
                     },
                 );
-                widgets::slider(ui, "Intensité", &mut v.tune_amount, 0.0..=1.0, 1.0, pct);
+                widgets::slider(ui, tr("Intensité"), &mut v.tune_amount, 0.0..=1.0, 1.0, pct);
             })
         }
         1 => fx_card(
             ui,
             w,
             1,
-            "Plus grave ou plus aiguë",
+            tr("Plus grave ou plus aiguë"),
             Some(&mut v.pitch_on),
             |ui| {
                 widgets::slider(
                     ui,
-                    "Demi-tons",
+                    tr("Demi-tons"),
                     &mut v.pitch_semitones,
                     -12.0..=12.0,
                     0.0,
@@ -1089,10 +1088,10 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                     for (label, st) in [
-                        ("Démon", -8.0),
-                        ("Grave", -4.0),
-                        ("Aigu", 4.0),
-                        ("Écureuil", 9.0),
+                        (tr("Démon"), -8.0),
+                        (tr("Grave"), -4.0),
+                        (tr("Aigu"), 4.0),
+                        (tr("Écureuil"), 9.0),
                     ] {
                         if widgets::chip(ui, label, (v.pitch_semitones - st).abs() < 0.05).clicked()
                         {
@@ -1102,10 +1101,10 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
                 });
             },
         ),
-        2 => fx_card(ui, w, 2, "Voix métallique", Some(&mut v.robot_on), |ui| {
+        2 => fx_card(ui, w, 2, tr("Voix métallique"), Some(&mut v.robot_on), |ui| {
             widgets::slider(
                 ui,
-                "Fréquence",
+                tr("Fréquence"),
                 &mut v.robot_freq,
                 10.0..=400.0,
                 60.0,
@@ -1116,45 +1115,45 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
             ui,
             w,
             3,
-            "Talkie-walkie, téléphone",
+            tr("Talkie-walkie, téléphone"),
             Some(&mut v.radio_on),
             |ui| {
-                widgets::slider(ui, "Saturation", &mut v.radio_drive, 0.0..=1.0, 0.4, pct);
+                widgets::slider(ui, tr("Saturation"), &mut v.radio_drive, 0.0..=1.0, 0.4, pct);
             },
         ),
-        4 => fx_card(ui, w, 4, "Répète ta voix", Some(&mut v.echo_on), |ui| {
-            widgets::slider(ui, "Délai", &mut v.echo_ms, 20.0..=1000.0, 280.0, |x| {
+        4 => fx_card(ui, w, 4, tr("Répète ta voix"), Some(&mut v.echo_on), |ui| {
+            widgets::slider(ui, tr("Délai"), &mut v.echo_ms, 20.0..=1000.0, 280.0, |x| {
                 format!("{x:.0} ms")
             });
             widgets::slider(
                 ui,
-                "Répétitions",
+                tr("Répétitions"),
                 &mut v.echo_feedback,
                 0.0..=0.9,
                 0.35,
                 pct,
             );
-            widgets::slider(ui, "Mélange", &mut v.echo_mix, 0.0..=1.0, 0.35, pct);
+            widgets::slider(ui, tr("Mélange"), &mut v.echo_mix, 0.0..=1.0, 0.35, pct);
         }),
         5 => fx_card(
             ui,
             w,
             5,
-            "De la pièce à la cathédrale",
+            tr("De la pièce à la cathédrale"),
             Some(&mut v.reverb_on),
             |ui| {
-                widgets::slider(ui, "Taille", &mut v.reverb_size, 0.0..=1.0, 0.6, pct);
-                widgets::slider(ui, "Mélange", &mut v.reverb_mix, 0.0..=1.0, 0.25, pct);
+                widgets::slider(ui, tr("Taille"), &mut v.reverb_size, 0.0..=1.0, 0.6, pct);
+                widgets::slider(ui, tr("Mélange"), &mut v.reverb_mix, 0.0..=1.0, 0.25, pct);
             },
         ),
         6 => fx_card(
             ui,
             w,
             6,
-            "Silence entre tes phrases",
+            tr("Silence entre tes phrases"),
             Some(&mut v.gate_on),
             |ui| {
-                widgets::slider(ui, "Seuil", &mut v.gate_db, -80.0..=-10.0, -50.0, |x| {
+                widgets::slider(ui, tr("Seuil"), &mut v.gate_db, -80.0..=-10.0, -50.0, |x| {
                     format!("{x:.0} dB")
                 });
             },
@@ -1240,7 +1239,7 @@ fn fx_card(
     on: Option<&mut bool>,
     content: impl FnOnce(&mut Ui),
 ) {
-    let (ic, title) = FX_NAMES[k];
+    let (ic, title) = (FX_NAMES[k].0, tr(FX_NAMES[k].1));
     let Some(on) = on else { return };
     let active = *on;
     card_frame(ui, w, active, |ui| {
@@ -1259,15 +1258,15 @@ fn summary_card(ui: &mut Ui, w: f32, v: &mut VoiceSettings) {
         .collect();
     card_frame(ui, w, false, |ui| {
         let sub = match on.len() {
-            0 => "Aucun effet allumé".to_string(),
-            1 => "1 effet allumé".to_string(),
-            n => format!("{n} effets allumés"),
+            0 => tr("Aucun effet allumé").to_string(),
+            1 => tr("1 effet allumé").to_string(),
+            n => trf!("{} effets allumés", n),
         };
-        card_header(ui, icon::SPARKLE, "Effets actifs", &sub, None);
+        card_header(ui, icon::SPARKLE, tr("Effets actifs"), &sub, None);
         if on.is_empty() {
             ui.label(
                 RichText::new(
-                    "Ta voix passe telle quelle. Allume un effet ou choisis un préréglage.",
+                    tr("Ta voix passe telle quelle. Allume un effet ou choisis un préréglage."),
                 )
                 .size(12.5)
                 .color(TEXT_FAINT),
@@ -1278,8 +1277,8 @@ fn summary_card(ui: &mut Ui, w: f32, v: &mut VoiceSettings) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             for &i in &on {
-                if widgets::chip(ui, &format!("{}  {}", FX_NAMES[i].1, icon::X), true)
-                    .on_hover_text("Couper cet effet")
+                if widgets::chip(ui, &format!("{}  {}", tr(FX_NAMES[i].1), icon::X), true)
+                    .on_hover_text(tr("Couper cet effet"))
                     .clicked()
                 {
                     off = Some(i);
@@ -1290,7 +1289,7 @@ fn summary_card(ui: &mut Ui, w: f32, v: &mut VoiceSettings) {
             *fx_flags(v)[i] = false;
         }
         ui.add_space(12.0);
-        if widgets::primary_button(ui, icon::SPEAKER_SIMPLE_X, "Tout couper", false).clicked() {
+        if widgets::primary_button(ui, icon::SPEAKER_SIMPLE_X, tr("Tout couper"), false).clicked() {
             for b in fx_flags(v) {
                 *b = false;
             }
@@ -1300,9 +1299,9 @@ fn summary_card(ui: &mut Ui, w: f32, v: &mut VoiceSettings) {
 
 fn listening_chip(ui: &mut Ui, linked: bool, listening: bool) {
     let (dot, txt) = match (linked, listening) {
-        (true, true) => (accent(), "Une appli écoute ton micro"),
-        (true, false) => (TEXT_MUTED, "Personne n'écoute ton micro"),
-        (false, _) => (DANGER, "APO du micro non joignable"),
+        (true, true) => (accent(), tr("Une appli écoute ton micro")),
+        (true, false) => (TEXT_MUTED, tr("Personne n'écoute ton micro")),
+        (false, _) => (DANGER, tr("APO du micro non joignable")),
     };
     let galley = ui
         .painter()
@@ -1323,8 +1322,8 @@ fn listening_chip(ui: &mut Ui, linked: bool, listening: bool) {
         TEXT_MUTED,
     );
     resp.on_hover_text(
-        "Le son n'est envoyé que quand une appli (Discord, OBS…) utilise ton micro.\n\
-         Les effets de voix, eux, s'appliquent toujours.",
+        tr("Le son n'est envoyé que quand une appli (Discord, OBS…) utilise ton micro.\n\
+         Les effets de voix, eux, s'appliquent toujours."),
     );
 }
 
@@ -1362,9 +1361,9 @@ fn app_tile(ui: &mut Ui, exe: &str, running: bool, playing: bool, on: &mut bool)
                             .color(if running { TEXT } else { TEXT_FAINT }),
                     );
                     let (t, c) = match (running, playing) {
-                        (true, true) => ("joue du son", accent()),
-                        (true, false) => ("silencieuse", TEXT_FAINT),
-                        (false, _) => ("pas lancée", TEXT_FAINT),
+                        (true, true) => (tr("joue du son"), accent()),
+                        (true, false) => (tr("silencieuse"), TEXT_FAINT),
+                        (false, _) => (tr("pas lancée"), TEXT_FAINT),
                     };
                     ui.label(RichText::new(t).size(11.5).color(c));
                 });
@@ -1387,19 +1386,19 @@ fn no_mic_notice(ui: &mut Ui, open_system: &mut bool) {
             );
             ui.add_space(8.0);
             ui.label(
-                RichText::new("Active Mixeur sur ton micro")
+                RichText::new(tr("Active Mixeur sur ton micro"))
                     .font(semibold(16.0))
                     .color(TEXT),
             );
             ui.label(
                 RichText::new(
-                    "Les effets de voix et le son partagé passent par l'APO du micro. \
-                     Ouvre Intégration Windows, section Micros, et clique Activer.",
+                    tr("Les effets de voix et le son partagé passent par l'APO du micro. \
+                     Ouvre Intégration Windows, section Micros, et clique Activer."),
                 )
                 .color(TEXT_MUTED),
             );
             ui.add_space(12.0);
-            if widgets::primary_button(ui, icon::WINDOWS_LOGO, "Intégration Windows", true)
+            if widgets::primary_button(ui, icon::WINDOWS_LOGO, tr("Intégration Windows"), true)
                 .clicked()
             {
                 *open_system = true;
@@ -1429,14 +1428,14 @@ fn empty_board(ui: &mut Ui) {
     p.text(
         rect.center() + vec2(0.0, 14.0),
         Align2::CENTER_CENTER,
-        "Aucun son pour l'instant",
+        tr("Aucun son pour l'instant"),
         semibold(15.0),
         TEXT,
     );
     p.text(
         rect.center() + vec2(0.0, 36.0),
         Align2::CENTER_CENTER,
-        "Clique « Ajouter des sons » ou glisse des MP3, WAV, OGG, FLAC ici",
+        tr("Clique « Ajouter des sons » ou glisse des MP3, WAV, OGG, FLAC ici"),
         body(13.0),
         TEXT_MUTED,
     );
@@ -1446,7 +1445,7 @@ fn empty_board(ui: &mut Ui) {
 fn presets() -> Vec<(&'static str, VoiceSettings)> {
     let base = VoiceSettings::default();
     vec![
-        ("Naturel", base),
+        (tr("Naturel"), base),
         (
             "T-Pain",
             VoiceSettings {
@@ -1459,7 +1458,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Chanteur",
+            tr("Chanteur"),
             VoiceSettings {
                 tune_on: true,
                 tune_speed_ms: 45.0,
@@ -1472,7 +1471,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Robot",
+            tr("Robot"),
             VoiceSettings {
                 robot_on: true,
                 robot_freq: 55.0,
@@ -1483,7 +1482,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Démon",
+            tr("Démon"),
             VoiceSettings {
                 pitch_on: true,
                 pitch_semitones: -8.0,
@@ -1494,7 +1493,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Écureuil",
+            tr("Écureuil"),
             VoiceSettings {
                 pitch_on: true,
                 pitch_semitones: 9.0,
@@ -1502,7 +1501,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Talkie",
+            tr("Talkie"),
             VoiceSettings {
                 radio_on: true,
                 radio_drive: 0.6,
@@ -1511,7 +1510,7 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
             },
         ),
         (
-            "Stade",
+            tr("Stade"),
             VoiceSettings {
                 echo_on: true,
                 echo_ms: 420.0,
@@ -1547,9 +1546,9 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
             card_header(
                 ui,
                 icon::EAR,
-                "Suppression de bruit",
-                "Retire le clavier, la souris, le ventilo et le souffle de ta voix · IA RNNoise, \
-                 appliquée avant les effets, la soundboard et la musique",
+                tr("Suppression de bruit"),
+                tr("Retire le clavier, la souris, le ventilo et le souffle de ta voix · IA RNNoise, \
+                 appliquée avant les effets, la soundboard et la musique"),
                 Some(&mut v.noise_on),
             );
             ui.add_enabled_ui(on, |ui| {
@@ -1558,17 +1557,17 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
                         ui.set_width(380.0);
                         widgets::slider(
                             ui,
-                            "Intensité",
+                            tr("Intensité"),
                             &mut v.noise_strength,
                             0.0..=1.0,
                             0.5,
                             |x| {
                                 let mode = if x < 0.34 {
-                                    "douce"
+                                    tr("douce")
                                 } else if x < 0.67 {
-                                    "normale"
+                                    tr("normale")
                                 } else {
-                                    "forte"
+                                    tr("forte")
                                 };
                                 format!("{mode} · {:.0} %", x * 100.0)
                             },
@@ -1579,14 +1578,14 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
                     let threshold = 0.5 + 0.35 * v.noise_strength;
                     let speaking = on && vad >= threshold;
                     let (dot, txt) = if !on {
-                        (TEXT_FAINT, "Désactivée")
+                        (TEXT_FAINT, tr("Désactivée"))
                     } else if speaking {
-                        (accent(), "Tu parles : ta voix passe")
+                        (accent(), tr("Tu parles : ta voix passe"))
                     } else {
-                        (TEXT_MUTED, "Silence : le bruit est coupé")
+                        (TEXT_MUTED, tr("Silence : le bruit est coupé"))
                     };
                     ui.vertical(|ui| {
-                        section_label(ui, "En direct");
+                        section_label(ui, tr("En direct"));
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
@@ -1597,8 +1596,8 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
                             RichText::new(
-                                "Plus c'est fort, plus les bruits entre tes phrases sont coupés.\n\
-                                 Si la fin de tes mots est mangée, baisse l'intensité.",
+                                tr("Plus c'est fort, plus les bruits entre tes phrases sont coupés.\n\
+                                 Si la fin de tes mots est mangée, baisse l'intensité."),
                             )
                             .size(12.0)
                             .color(TEXT_FAINT),
@@ -1640,15 +1639,13 @@ fn monitor_card(ui: &mut Ui, on: &mut bool, db: &mut f32, output: &str) {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.label(
-                        RichText::new("M'entendre dans le casque")
+                        RichText::new(tr("M'entendre dans le casque"))
                             .font(semibold(14.0))
                             .color(TEXT),
                     );
                     ui.label(
-                        RichText::new(format!(
-                            "Ta voix, effets compris, renvoyée dans « {output} » : pratique pour régler \
-                             l'autotune ou tester un préréglage."
-                        ))
+                        RichText::new(trf!("Ta voix, effets compris, renvoyée dans « {} » : pratique pour régler \
+                             l'autotune ou tester un préréglage.", output))
                         .size(12.0)
                         .color(TEXT_MUTED),
                     );
@@ -1659,7 +1656,7 @@ fn monitor_card(ui: &mut Ui, on: &mut bool, db: &mut f32, output: &str) {
                     ui.add_enabled_ui(lit, |ui| {
                         ui.vertical(|ui| {
                             ui.set_width(240.0);
-                            widgets::slider(ui, "Volume", db, -30.0..=6.0, 0.0, |x| {
+                            widgets::slider(ui, tr("Volume"), db, -30.0..=6.0, 0.0, |x| {
                                 format!("{x:+.0} dB")
                             });
                         });

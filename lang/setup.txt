@@ -1,0 +1,442 @@
+# Traductions : installation et désinstallation. (Format : voir ui.txt.)
+
+Mise à jour de Mixeur
+Mixeur update
+Actualización de Mixeur
+Mixeur-Update
+Aggiornamento di Mixeur
+Atualização do Mixeur
+
+Installation de Mixeur
+Mixeur setup
+Instalación de Mixeur
+Mixeur-Installation
+Installazione di Mixeur
+Instalação do Mixeur
+
+Désinstaller Mixeur
+Uninstall Mixeur
+Desinstalar Mixeur
+Mixeur deinstallieren
+Disinstalla Mixeur
+Desinstalar o Mixeur
+
+Où installer Mixeur ?
+Where should Mixeur be installed?
+¿Dónde instalar Mixeur?
+Wo soll Mixeur installiert werden?
+Dove installare Mixeur?
+Onde instalar o Mixeur?
+
+Mixeur : égaliseur, effets de voix, soundboard
+Mixeur: equalizer, voice effects, soundboard
+Mixeur: ecualizador, efectos de voz, soundboard
+Mixeur: Equalizer, Stimmeffekte, Soundboard
+Mixeur: equalizzatore, effetti voce, soundboard
+Mixeur: equalizador, efeitos de voz, soundboard
+
+Impossible de créer ce dossier ({}). Choisis-en un dans ton dossier personnel.
+Cannot create this folder ({}). Pick one inside your personal folder.
+No se puede crear esta carpeta ({}). Elige una dentro de tu carpeta personal.
+Dieser Ordner kann nicht erstellt werden ({}). Wähle einen in deinem persönlichen Ordner.
+Impossibile creare questa cartella ({}). Scegline una nella tua cartella personale.
+Não foi possível criar esta pasta ({}). Escolha uma dentro da sua pasta pessoal.
+
+Ce dossier demande des droits administrateur (Program Files, par exemple). Choisis-en un autre.
+This folder needs administrator rights (Program Files, for example). Pick another one.
+Esta carpeta requiere permisos de administrador (Archivos de programa, por ejemplo). Elige otra.
+Dieser Ordner erfordert Administratorrechte (zum Beispiel Programme). Wähle einen anderen.
+Questa cartella richiede diritti di amministratore (Programmi, per esempio). Scegline un'altra.
+Esta pasta exige direitos de administrador (Arquivos de Programas, por exemplo). Escolha outra.
+
+lecture de {} : {}
+reading {}: {}
+lectura de {}: {}
+Lesen von {}: {}
+lettura di {}: {}
+leitura de {}: {}
+
+copie vers {} : {}
+copying to {}: {}
+copia a {}: {}
+Kopieren nach {}: {}
+copia in {}: {}
+cópia para {}: {}
+
+Mixeur est copié, mais l'inscription dans Windows a échoué.
+Mixeur was copied, but registering it in Windows failed.
+Mixeur se copió, pero falló su registro en Windows.
+Mixeur wurde kopiert, aber die Registrierung in Windows ist fehlgeschlagen.
+Mixeur è stato copiato, ma la registrazione in Windows non è riuscita.
+O Mixeur foi copiado, mas o registro no Windows falhou.
+
+lancement de la copie installée impossible : {}
+cannot start the installed copy: {}
+no se puede iniciar la copia instalada: {}
+die installierte Kopie kann nicht gestartet werden: {}
+impossibile avviare la copia installata: {}
+não foi possível iniciar a cópia instalada: {}
+
+L'APO n'a pas pu être retiré : la fenêtre d'autorisation de Windows a été refusée. Rien n'a été désinstallé.
+The APO could not be removed: the Windows permission prompt was declined. Nothing was uninstalled.
+No se pudo quitar el APO: se rechazó la ventana de permiso de Windows. No se ha desinstalado nada.
+Das APO konnte nicht entfernt werden: Die Windows-Abfrage wurde abgelehnt. Es wurde nichts deinstalliert.
+Impossibile rimuovere l'APO: la richiesta di autorizzazione di Windows è stata rifiutata. Non è stato disinstallato nulla.
+Não foi possível remover o APO: a janela de permissão do Windows foi recusada. Nada foi desinstalado.
+
+LOCALAPPDATA introuvable
+LOCALAPPDATA not found
+no se encuentra LOCALAPPDATA
+LOCALAPPDATA nicht gefunden
+LOCALAPPDATA non trovato
+LOCALAPPDATA não encontrado
+
+copie dans {} impossible : {}
+cannot copy to {}: {}
+no se puede copiar en {}: {}
+Kopieren nach {} nicht möglich: {}
+impossibile copiare in {}: {}
+não foi possível copiar para {}: {}
+
+lancement de {} impossible : {}
+cannot start {}: {}
+no se puede iniciar {}: {}
+{} kann nicht gestartet werden: {}
+impossibile avviare {}: {}
+não foi possível iniciar {}: {}
+
+l'inscription au démarrage a échoué
+adding it to startup failed
+no se pudo añadir al inicio
+das Hinzufügen zum Autostart ist fehlgeschlagen
+l'aggiunta all'avvio non è riuscita
+não foi possível adicionar à inicialização
+
+Mixeur est déjà installé sur ce PC : cet assistant va le mettre à jour, en gardant tes réglages.
+Mixeur is already installed on this PC: this wizard will update it and keep your settings.
+Mixeur ya está instalado en este PC: este asistente lo actualizará y conservará tus ajustes.
+Mixeur ist auf diesem PC bereits installiert: Dieser Assistent aktualisiert es und behält deine Einstellungen.
+Mixeur è già installato su questo PC: questa procedura lo aggiornerà mantenendo le tue impostazioni.
+O Mixeur já está instalado neste PC: este assistente vai atualizá-lo e manter suas configurações.
+
+Cet assistant va installer Mixeur sur ton PC, pour ton compte, sans droits administrateur.
+This wizard will install Mixeur on your PC, for your account, without administrator rights.
+Este asistente instalará Mixeur en tu PC, para tu cuenta, sin permisos de administrador.
+Dieser Assistent installiert Mixeur auf deinem PC, für dein Konto, ohne Administratorrechte.
+Questa procedura installerà Mixeur sul tuo PC, per il tuo account, senza diritti di amministratore.
+Este assistente vai instalar o Mixeur no seu PC, para a sua conta, sem direitos de administrador.
+
+Égaliseur pour ton casque et ton micro, directement dans Windows
+Equalizer for your headphones and mic, right inside Windows
+Ecualizador para tus auriculares y tu micro, dentro de Windows
+Equalizer für Kopfhörer und Mikrofon, direkt in Windows
+Equalizzatore per cuffie e microfono, direttamente in Windows
+Equalizador para o seu fone e microfone, direto no Windows
+
+Effets de voix, suppression de bruit, autotune
+Voice effects, noise suppression, autotune
+Efectos de voz, supresión de ruido, autotune
+Stimmeffekte, Rauschunterdrückung, Autotune
+Effetti voce, soppressione del rumore, autotune
+Efeitos de voz, supressão de ruído, autotune
+
+Soundboard avec raccourcis qui marchent même en jeu
+Soundboard with shortcuts that work even in games
+Soundboard con atajos que funcionan incluso en juegos
+Soundboard mit Tastenkürzeln, die auch im Spiel gehen
+Soundboard con scorciatoie che funzionano anche in gioco
+Soundboard com atalhos que funcionam até em jogos
+
+Léger : ~13 Mo, presque rien quand il tourne en fond
+Lightweight: ~13 MB, next to nothing when running in the background
+Ligero: ~13 MB, casi nada cuando está en segundo plano
+Schlank: ~13 MB, im Hintergrund kaum spürbar
+Leggero: ~13 MB, quasi nulla quando è in background
+Leve: ~13 MB, quase nada quando está em segundo plano
+
+Le dossier proposé convient très bien. Tu peux en choisir un autre dans ton dossier personnel ou sur un autre disque.
+The suggested folder is fine. You can pick another one in your personal folder or on another drive.
+La carpeta propuesta está bien. Puedes elegir otra en tu carpeta personal o en otro disco.
+Der vorgeschlagene Ordner passt gut. Du kannst einen anderen in deinem persönlichen Ordner oder auf einem anderen Laufwerk wählen.
+La cartella proposta va benissimo. Puoi sceglierne un'altra nella tua cartella personale o su un altro disco.
+A pasta sugerida serve bem. Você pode escolher outra na sua pasta pessoal ou em outro disco.
+
+Parcourir…
+Browse…
+Examinar…
+Durchsuchen…
+Sfoglia…
+Procurar…
+
+Espace nécessaire : environ 13 Mo
+Space needed: about 13 MB
+Espacio necesario: unos 13 MB
+Benötigter Speicherplatz: etwa 13 MB
+Spazio necessario: circa 13 MB
+Espaço necessário: cerca de 13 MB
+
+Options
+Options
+Opciones
+Optionen
+Opzioni
+Opções
+
+Raccourci sur le bureau
+Desktop shortcut
+Acceso directo en el escritorio
+Desktop-Verknüpfung
+Collegamento sul desktop
+Atalho na área de trabalho
+
+Une icône Mixeur sur ton bureau.
+A Mixeur icon on your desktop.
+Un icono de Mixeur en tu escritorio.
+Ein Mixeur-Symbol auf deinem Desktop.
+Un'icona di Mixeur sul desktop.
+Um ícone do Mixeur na sua área de trabalho.
+
+Raccourci dans le menu Démarrer
+Start menu shortcut
+Acceso directo en el menú Inicio
+Verknüpfung im Startmenü
+Collegamento nel menu Start
+Atalho no menu Iniciar
+
+Pour retrouver Mixeur en tapant son nom.
+To find Mixeur by typing its name.
+Para encontrar Mixeur escribiendo su nombre.
+Damit du Mixeur durch Eintippen des Namens findest.
+Per trovare Mixeur digitando il suo nome.
+Para encontrar o Mixeur digitando o nome.
+
+Lancer Mixeur avec Windows (conseillé)
+Start Mixeur with Windows (recommended)
+Iniciar Mixeur con Windows (recomendado)
+Mixeur mit Windows starten (empfohlen)
+Avvia Mixeur con Windows (consigliato)
+Iniciar o Mixeur com o Windows (recomendado)
+
+Caché près de l'horloge : soundboard et raccourcis toujours prêts.
+Hidden next to the clock: soundboard and shortcuts always ready.
+Oculto junto al reloj: soundboard y atajos siempre listos.
+Versteckt neben der Uhr: Soundboard und Tastenkürzel immer bereit.
+Nascosto accanto all'orologio: soundboard e scorciatoie sempre pronte.
+Oculto perto do relógio: soundboard e atalhos sempre prontos.
+
+Mise à jour en cours…
+Updating…
+Actualizando…
+Wird aktualisiert…
+Aggiornamento in corso…
+Atualizando…
+
+Installation en cours…
+Installing…
+Instalando…
+Wird installiert…
+Installazione in corso…
+Instalando…
+
+Mixeur est installé
+Mixeur is installed
+Mixeur está instalado
+Mixeur ist installiert
+Mixeur è installato
+O Mixeur está instalado
+
+Au premier lancement, un écran d'accueil t'aidera à brancher Mixeur sur ton casque et ton micro. Pour le désinstaller : Paramètres de Windows → Applications → Applications installées → Mixeur.
+The first time, a welcome screen will help you plug Mixeur into your headphones and mic. To uninstall it: Windows Settings → Apps → Installed apps → Mixeur.
+La primera vez, una pantalla de bienvenida te ayudará a conectar Mixeur a tus auriculares y tu micro. Para desinstalarlo: Configuración de Windows → Aplicaciones → Aplicaciones instaladas → Mixeur.
+Beim ersten Start hilft dir ein Willkommensbildschirm, Mixeur mit Kopfhörer und Mikrofon zu verbinden. Zum Deinstallieren: Windows-Einstellungen → Apps → Installierte Apps → Mixeur.
+Al primo avvio, una schermata di benvenuto ti aiuterà a collegare Mixeur a cuffie e microfono. Per disinstallarlo: Impostazioni di Windows → App → App installate → Mixeur.
+Na primeira vez, uma tela de boas-vindas vai ajudar você a conectar o Mixeur ao fone e ao microfone. Para desinstalar: Configurações do Windows → Aplicativos → Aplicativos instalados → Mixeur.
+
+Lancer Mixeur maintenant
+Start Mixeur now
+Abrir Mixeur ahora
+Mixeur jetzt starten
+Avvia Mixeur ora
+Abrir o Mixeur agora
+
+Erreur interne pendant l'installation.
+Internal error during installation.
+Error interno durante la instalación.
+Interner Fehler bei der Installation.
+Errore interno durante l'installazione.
+Erro interno durante a instalação.
+
+Suivant
+Next
+Siguiente
+Weiter
+Avanti
+Avançar
+
+Installer
+Install
+Instalar
+Installieren
+Installa
+Instalar
+
+Terminer
+Finish
+Finalizar
+Fertigstellen
+Fine
+Concluir
+
+Retour
+Back
+Atrás
+Zurück
+Indietro
+Voltar
+
+Mise à jour
+Update
+Actualización
+Update
+Aggiornamento
+Atualização
+
+Installation
+Setup
+Instalación
+Installation
+Installazione
+Instalação
+
+Étape 1 sur 3 · Emplacement
+Step 1 of 3 · Location
+Paso 1 de 3 · Ubicación
+Schritt 1 von 3 · Speicherort
+Passo 1 di 3 · Posizione
+Etapa 1 de 3 · Local
+
+Étape 2 sur 3 · Options
+Step 2 of 3 · Options
+Paso 2 de 3 · Opciones
+Schritt 2 von 3 · Optionen
+Passo 2 di 3 · Opzioni
+Etapa 2 de 3 · Opções
+
+Étape 3 sur 3 · Installation
+Step 3 of 3 · Installation
+Paso 3 de 3 · Instalación
+Schritt 3 von 3 · Installation
+Passo 3 di 3 · Installazione
+Etapa 3 de 3 · Instalação
+
+Désinstaller
+Uninstall
+Desinstalar
+Deinstallieren
+Disinstalla
+Desinstalar
+
+Tout remettre comme avant
+Put everything back as it was
+Dejar todo como estaba
+Alles wie vorher
+Rimetti tutto come prima
+Deixar tudo como antes
+
+Ce qui va être retiré :
+What will be removed:
+Lo que se va a quitar:
+Was entfernt wird:
+Cosa verrà rimosso:
+O que será removido:
+
+Mixeur de ton casque, ton micro et tes enceintes : le son de Windows redevient exactement comme avant
+Mixeur from your headphones, mic and speakers: Windows sound goes back to exactly how it was
+Mixeur de tus auriculares, micro y altavoces: el sonido de Windows vuelve a ser exactamente como antes
+Mixeur von Kopfhörer, Mikrofon und Lautsprechern: Der Windows-Ton ist wieder genau wie vorher
+Mixeur da cuffie, microfono e casse: l'audio di Windows torna esattamente come prima
+O Mixeur do fone, do microfone e dos alto-falantes: o som do Windows volta a ser exatamente como antes
+
+Les raccourcis et le lancement avec Windows
+The shortcuts and the start with Windows
+Los accesos directos y el inicio con Windows
+Die Verknüpfungen und der Start mit Windows
+I collegamenti e l'avvio con Windows
+Os atalhos e a inicialização com o Windows
+
+Le programme Mixeur
+The Mixeur program
+El programa Mixeur
+Das Programm Mixeur
+Il programma Mixeur
+O programa Mixeur
+
+Effacer aussi mes réglages
+Also delete my settings
+Borrar también mis ajustes
+Auch meine Einstellungen löschen
+Cancella anche le mie impostazioni
+Apagar também minhas configurações
+
+Sons de la soundboard, égaliseur, raccourcis, couleur. Laisse décoché si tu comptes réinstaller Mixeur : tu les retrouveras.
+Soundboard sounds, equalizer, shortcuts, color. Leave it off if you plan to reinstall Mixeur: you will get them back.
+Sonidos de la soundboard, ecualizador, atajos, color. Déjalo desactivado si piensas reinstalar Mixeur: los recuperarás.
+Soundboard-Sounds, Equalizer, Tastenkürzel, Farbe. Lass es aus, wenn du Mixeur neu installieren willst: Dann bleibt alles erhalten.
+Suoni della soundboard, equalizzatore, scorciatoie, colore. Lascia disattivato se pensi di reinstallare Mixeur: li ritroverai.
+Sons da soundboard, equalizador, atalhos, cor. Deixe desligado se pretende reinstalar o Mixeur: você os terá de volta.
+
+Windows va te demander une autorisation (fenêtre UAC) pour retirer Mixeur de tes périphériques audio : clique Oui.
+Windows will ask for permission (UAC prompt) to remove Mixeur from your audio devices: click Yes.
+Windows pedirá permiso (ventana UAC) para quitar Mixeur de tus dispositivos de audio: haz clic en Sí.
+Windows fragt nach deiner Erlaubnis (UAC-Fenster), um Mixeur von deinen Audiogeräten zu entfernen: Klicke auf Ja.
+Windows chiederà un'autorizzazione (finestra UAC) per rimuovere Mixeur dai dispositivi audio: clicca Sì.
+O Windows vai pedir permissão (janela UAC) para remover o Mixeur dos seus dispositivos de áudio: clique em Sim.
+
+Désinstallation… valide la fenêtre Windows si elle apparaît.
+Uninstalling… accept the Windows prompt if it shows up.
+Desinstalando… acepta la ventana de Windows si aparece.
+Wird deinstalliert… bestätige das Windows-Fenster, falls es erscheint.
+Disinstallazione… accetta la finestra di Windows se appare.
+Desinstalando… aceite a janela do Windows se ela aparecer.
+
+Mixeur est désinstallé
+Mixeur is uninstalled
+Mixeur está desinstalado
+Mixeur ist deinstalliert
+Mixeur è stato disinstallato
+O Mixeur foi desinstalado
+
+Tes réglages ont été effacés.
+Your settings were deleted.
+Tus ajustes se han borrado.
+Deine Einstellungen wurden gelöscht.
+Le tue impostazioni sono state cancellate.
+Suas configurações foram apagadas.
+
+Tes réglages sont gardés pour une prochaine installation.
+Your settings are kept for a future installation.
+Tus ajustes se conservan para una próxima instalación.
+Deine Einstellungen bleiben für eine spätere Installation erhalten.
+Le tue impostazioni restano per una futura installazione.
+Suas configurações foram mantidas para uma próxima instalação.
+
+Cet installateur est incomplet : il a été compilé sans Mixeur. Utilise build-installer.ps1 pour le fabriquer.
+This installer is incomplete: it was built without Mixeur. Use build-installer.ps1 to make it.
+Este instalador está incompleto: se compiló sin Mixeur. Usa build-installer.ps1 para crearlo.
+Dieser Installer ist unvollständig: Er wurde ohne Mixeur gebaut. Nutze build-installer.ps1, um ihn zu erstellen.
+Questo installer è incompleto: è stato compilato senza Mixeur. Usa build-installer.ps1 per crearlo.
+Este instalador está incompleto: foi compilado sem o Mixeur. Use build-installer.ps1 para criá-lo.
+
+Impossible de préparer l'installation dans {} :\n{}
+Cannot prepare the installation in {}:\n{}
+No se puede preparar la instalación en {}:\n{}
+Die Installation in {} kann nicht vorbereitet werden:\n{}
+Impossibile preparare l'installazione in {}:\n{}
+Não foi possível preparar a instalação em {}:\n{}
+
+Impossible de lancer l'assistant d'installation :\n{}
+Cannot start the setup wizard:\n{}
+No se puede iniciar el asistente de instalación:\n{}
+Der Installationsassistent kann nicht gestartet werden:\n{}
+Impossibile avviare la procedura di installazione:\n{}
+Não foi possível iniciar o assistente de instalação:\n{}

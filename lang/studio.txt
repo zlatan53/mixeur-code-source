@@ -1,0 +1,1044 @@
+# Traductions : pages Micro et Soundboard, raccourcis, effets de voix. (Format : voir ui.txt.)
+
+Son
+Sound
+Sonido
+Sound
+Suono
+Som
+
+Tout arrêter
+Stop all
+Detener todo
+Alles stoppen
+Ferma tutto
+Parar tudo
+
+Raccourci pour « {} »
+Shortcut for "{}"
+Atajo para «{}»
+Tastenkürzel für „{}“
+Scorciatoia per «{}»
+Atalho para “{}”
+
+Appuie sur la combinaison voulue
+Press the key combination you want
+Pulsa la combinación que quieras
+Drücke die gewünschte Tastenkombination
+Premi la combinazione desiderata
+Pressione a combinação desejada
+
+Exemples : Ctrl+Maj+1, Alt+F5, ou F13…F24 seules (touches macro).\nÉvite Ctrl+Alt : sur un clavier AZERTY c'est AltGr (@, #, {…).\nÉchap pour annuler.
+Examples: Ctrl+Shift+1, Alt+F5, or F13…F24 alone (macro keys).\nAvoid Ctrl+Alt: on many keyboards it is AltGr (@, #, {…).\nEsc to cancel.
+Ejemplos: Ctrl+Mayús+1, Alt+F5, o F13…F24 solas (teclas macro).\nEvita Ctrl+Alt: en muchos teclados es AltGr (@, #, {…).\nEsc para cancelar.
+Beispiele: Strg+Umschalt+1, Alt+F5 oder F13…F24 allein (Makrotasten).\nVermeide Strg+Alt: Auf vielen Tastaturen ist das AltGr (@, #, {…).\nEsc zum Abbrechen.
+Esempi: Ctrl+Maiusc+1, Alt+F5, o F13…F24 da soli (tasti macro).\nEvita Ctrl+Alt: su molte tastiere è AltGr (@, #, {…).\nEsc per annullare.
+Exemplos: Ctrl+Shift+1, Alt+F5, ou F13…F24 sozinhas (teclas macro).\nEvite Ctrl+Alt: em muitos teclados é AltGr (@, #, {…).\nEsc para cancelar.
+
+Annuler
+Cancel
+Cancelar
+Abbrechen
+Annulla
+Cancelar
+
+L'APO chargé par Windows date d'une ancienne version de Mixeur. Ouvre Intégration Windows et clique « Mettre à jour » pour profiter des effets de voix.
+The APO loaded by Windows comes from an older version of Mixeur. Open Windows integration and click "Update" to use the voice effects.
+El APO cargado por Windows es de una versión antigua de Mixeur. Abre Integración con Windows y haz clic en «Actualizar» para usar los efectos de voz.
+Das von Windows geladene APO stammt aus einer älteren Mixeur-Version. Öffne die Windows-Integration und klicke auf „Aktualisieren“, um die Stimmeffekte zu nutzen.
+L'APO caricato da Windows è di una vecchia versione di Mixeur. Apri Integrazione con Windows e clicca «Aggiorna» per usare gli effetti voce.
+O APO carregado pelo Windows é de uma versão antiga do Mixeur. Abra Integração com o Windows e clique em “Atualizar” para usar os efeitos de voz.
+
+Effets de voix
+Voice effects
+Efectos de voz
+Stimmeffekte
+Effetti voce
+Efeitos de voz
+
+{} · appliqués dans toutes les applis (Discord, OBS, jeux…), même Mixeur fermé
+{} · applied in every app (Discord, OBS, games…), even with Mixeur closed
+{} · aplicados en todas las apps (Discord, OBS, juegos…), incluso con Mixeur cerrado
+{} · gelten in allen Apps (Discord, OBS, Spiele…), auch bei geschlossenem Mixeur
+{} · applicati in tutte le app (Discord, OBS, giochi…), anche a Mixeur chiuso
+{} · aplicados em todos os apps (Discord, OBS, jogos…), mesmo com o Mixeur fechado
+
+Envoyer le son de tes applis dans le micro
+Send your apps' sound into the mic
+Enviar el sonido de tus apps al micro
+Ton deiner Apps ins Mikrofon schicken
+Invia l'audio delle tue app nel microfono
+Enviar o som dos seus apps para o microfone
+
+Fais écouter ta musique ou ton jeu à tes potes, mélangé à ta voix.
+Let your friends hear your music or your game, mixed with your voice.
+Haz que tus amigos oigan tu música o tu juego, mezclado con tu voz.
+Lass deine Freunde deine Musik oder dein Spiel hören, gemischt mit deiner Stimme.
+Fai ascoltare la tua musica o il tuo gioco agli amici, insieme alla tua voce.
+Deixe seus amigos ouvirem sua música ou seu jogo, misturado com a sua voz.
+
+Coupé
+Off
+Desactivado
+Aus
+Spento
+Desligado
+
+Applis choisies
+Chosen apps
+Apps elegidas
+Gewählte Apps
+App scelte
+Apps escolhidos
+
+Tout le PC
+Whole PC
+Todo el PC
+Ganzer PC
+Tutto il PC
+Todo o PC
+
+Volume dans le micro
+Volume in the mic
+Volumen en el micro
+Lautstärke im Mikrofon
+Volume nel microfono
+Volume no microfone
+
+Aucune appli ne joue de son. Lance ta musique ou ton jeu, il apparaîtra ici.
+No app is playing sound. Start your music or your game and it will show up here.
+Ninguna app reproduce sonido. Abre tu música o tu juego y aparecerá aquí.
+Keine App spielt Ton ab. Starte deine Musik oder dein Spiel, dann erscheint es hier.
+Nessuna app riproduce audio. Avvia la musica o il gioco e apparirà qui.
+Nenhum app está tocando som. Abra sua música ou seu jogo e ele aparecerá aqui.
+
+Tout ce que tu entends part dans le micro, y compris la voix des gens en appel : ils s'entendraient eux-mêmes. Pendant un appel, préfère « Applis choisies ».
+Everything you hear goes into the mic, including the people you are on a call with: they would hear themselves. During a call, use "Chosen apps" instead.
+Todo lo que oyes va al micro, incluida la voz de la gente en una llamada: se oirían a sí mismos. Durante una llamada, usa mejor «Apps elegidas».
+Alles, was du hörst, geht ins Mikrofon, auch die Stimmen in einem Anruf: Die anderen würden sich selbst hören. Nutze bei Anrufen lieber „Gewählte Apps“.
+Tutto ciò che senti va nel microfono, comprese le voci di chi è in chiamata: si sentirebbero da soli. Durante una chiamata usa «App scelte».
+Tudo o que você ouve vai para o microfone, inclusive a voz de quem está na chamada: eles ouviriam a si mesmos. Durante uma chamada, prefira “Apps escolhidos”.
+
+Capture de {} impossible : {}
+Cannot capture {}: {}
+No se puede capturar {}: {}
+{} kann nicht aufgenommen werden: {}
+Impossibile catturare {}: {}
+Não foi possível capturar {}: {}
+
+Envoyé dans le micro
+Sent into the mic
+Enviado al micro
+Ins Mikrofon gesendet
+Inviato al microfono
+Enviado ao microfone
+
+Pour que les autres entendent tes sons, active l'APO sur ton micro (Intégration Windows). En attendant, les sons ne jouent que dans ton casque.
+For others to hear your sounds, enable the APO on your mic (Windows integration). Until then, sounds only play in your headphones.
+Para que los demás oigan tus sonidos, activa el APO en tu micro (Integración con Windows). Mientras tanto, solo suenan en tus auriculares.
+Damit andere deine Sounds hören, aktiviere das APO für dein Mikrofon (Windows-Integration). Bis dahin laufen sie nur in deinem Kopfhörer.
+Perché gli altri sentano i tuoi suoni, attiva l'APO sul microfono (Integrazione con Windows). Nel frattempo suonano solo nelle tue cuffie.
+Para que os outros ouçam seus sons, ative o APO no microfone (Integração com o Windows). Até lá, eles só tocam no seu fone.
+
+Ajouter des sons
+Add sounds
+Añadir sonidos
+Sounds hinzufügen
+Aggiungi suoni
+Adicionar sons
+
+Raccourci…
+Shortcut…
+Atajo…
+Tastenkürzel…
+Scorciatoia…
+Atalho…
+
+Déjà utilisé par une autre appli : choisis-en un autre.
+Already used by another app: pick a different one.
+Ya lo usa otra app: elige otro.
+Wird schon von einer anderen App benutzt: Wähle ein anderes.
+Già usata da un'altra app: scegline un'altra.
+Já usado por outro app: escolha outro.
+
+Raccourci global pour « Tout arrêter » (clic pour le changer, clic droit pour le retirer)
+Global shortcut for "Stop all" (click to change it, right-click to remove it)
+Atajo global para «Detener todo» (clic para cambiarlo, clic derecho para quitarlo)
+Globales Tastenkürzel für „Alles stoppen“ (Klick zum Ändern, Rechtsklick zum Entfernen)
+Scorciatoia globale per «Ferma tutto» (clicca per cambiarla, clic destro per rimuoverla)
+Atalho global para “Parar tudo” (clique para mudar, clique direito para remover)
+
+Dans le micro
+In the mic
+En el micro
+Im Mikrofon
+Nel microfono
+No microfone
+
+Dans ton casque
+In your headphones
+En tus auriculares
+Im Kopfhörer
+Nelle tue cuffie
+No seu fone
+
+« M'entendre dans le casque » est actif : tes sons passent déjà par ton micro.
+"Hear myself in the headphones" is on: your sounds already come through your mic.
+«Oírme en los auriculares» está activo: tus sonidos ya pasan por el micro.
+„Mich im Kopfhörer hören“ ist aktiv: Deine Sounds laufen schon über dein Mikrofon.
+«Sentirmi nelle cuffie» è attivo: i tuoi suoni passano già dal microfono.
+“Me ouvir no fone” está ativo: seus sons já passam pelo microfone.
+
+Clic : jouer · clic droit : raccourci, volume, renommer, retirer · les raccourcis marchent partout, même en jeu · glisse des fichiers audio sur la fenêtre pour les ajouter
+Click: play · right-click: shortcut, volume, rename, remove · shortcuts work everywhere, even in games · drop audio files on the window to add them
+Clic: reproducir · clic derecho: atajo, volumen, renombrar, quitar · los atajos funcionan en todas partes, incluso en juegos · arrastra archivos de audio a la ventana para añadirlos
+Klick: abspielen · Rechtsklick: Tastenkürzel, Lautstärke, umbenennen, entfernen · Tastenkürzel gehen überall, auch im Spiel · Audiodateien zum Hinzufügen auf das Fenster ziehen
+Clic: riproduci · clic destro: scorciatoia, volume, rinomina, rimuovi · le scorciatoie funzionano ovunque, anche in gioco · trascina file audio sulla finestra per aggiungerli
+Clique: tocar · clique direito: atalho, volume, renomear, remover · os atalhos funcionam em qualquer lugar, até em jogos · arraste arquivos de áudio para a janela para adicioná-los
+
+Raccourcis auto (Ctrl+Maj+1…9)
+Auto shortcuts (Ctrl+Shift+1…9)
+Atajos automáticos (Ctrl+Mayús+1…9)
+Auto-Tastenkürzel (Strg+Umschalt+1…9)
+Scorciatoie automatiche (Ctrl+Maiusc+1…9)
+Atalhos automáticos (Ctrl+Shift+1…9)
+
+Donne Ctrl+Maj+1 à 9 aux premiers sons sans raccourci, et Ctrl+Maj+0 à « Tout arrêter ».
+Gives Ctrl+Shift+1 to 9 to the first sounds without a shortcut, and Ctrl+Shift+0 to "Stop all".
+Asigna Ctrl+Mayús+1 a 9 a los primeros sonidos sin atajo, y Ctrl+Mayús+0 a «Detener todo».
+Gibt den ersten Sounds ohne Tastenkürzel Strg+Umschalt+1 bis 9 und „Alles stoppen“ Strg+Umschalt+0.
+Assegna Ctrl+Maiusc+1…9 ai primi suoni senza scorciatoia e Ctrl+Maiusc+0 a «Ferma tutto».
+Dá Ctrl+Shift+1 a 9 aos primeiros sons sem atalho e Ctrl+Shift+0 a “Parar tudo”.
+
+illisible
+unreadable
+ilegible
+nicht lesbar
+illeggibile
+ilegível
+
+chargement…
+loading…
+cargando…
+lädt…
+caricamento…
+carregando…
+
+Ce raccourci est déjà utilisé par une autre appli : clic droit → Raccourci pour en choisir un autre.
+This shortcut is already used by another app: right-click → Shortcut to pick a different one.
+Otra app ya usa este atajo: clic derecho → Atajo para elegir otro.
+Dieses Tastenkürzel wird schon von einer anderen App benutzt: Rechtsklick → Tastenkürzel, um ein anderes zu wählen.
+Questa scorciatoia è già usata da un'altra app: clic destro → Scorciatoia per sceglierne un'altra.
+Este atalho já é usado por outro app: clique direito → Atalho para escolher outro.
+
+Volume
+Volume
+Volumen
+Lautstärke
+Volume
+Volume
+
+Raccourci
+Shortcut
+Atajo
+Tastenkürzel
+Scorciatoia
+Atalho
+
+aucun
+none
+ninguno
+keins
+nessuna
+nenhum
+
+{}  Définir…
+{}  Set…
+{}  Definir…
+{}  Festlegen…
+{}  Imposta…
+{}  Definir…
+
+Retirer le raccourci
+Remove shortcut
+Quitar el atajo
+Tastenkürzel entfernen
+Rimuovi scorciatoia
+Remover atalho
+
+{}  Renommer
+{}  Rename
+{}  Renombrar
+{}  Umbenennen
+{}  Rinomina
+{}  Renomear
+
+{}  Arrêter
+{}  Stop
+{}  Detener
+{}  Stoppen
+{}  Ferma
+{}  Parar
+
+{}  Retirer
+{}  Remove
+{}  Quitar
+{}  Entfernen
+{}  Rimuovi
+{}  Remover
+
+Autotune
+Autotune
+Autotune
+Autotune
+Autotune
+Autotune
+
+Hauteur
+Pitch
+Tono
+Tonhöhe
+Tonalità
+Tom
+
+Robot
+Robot
+Robot
+Roboter
+Robot
+Robô
+
+Radio
+Radio
+Radio
+Funk
+Radio
+Rádio
+
+Écho
+Echo
+Eco
+Echo
+Eco
+Eco
+
+Réverb
+Reverb
+Reverb
+Hall
+Riverbero
+Reverb
+
+Porte de bruit
+Noise gate
+Puerta de ruido
+Noise Gate
+Noise gate
+Noise gate
+
+Tu chantes : {}  ({} Hz)
+You are singing: {}  ({} Hz)
+Cantas: {}  ({} Hz)
+Du singst: {}  ({} Hz)
+Stai cantando: {}  ({} Hz)
+Você canta: {}  ({} Hz)
+
+Cale ta voix sur les notes
+Snaps your voice to the notes
+Ajusta tu voz a las notas
+Zieht deine Stimme auf die Noten
+Aggancia la voce alle note
+Ajusta sua voz às notas
+
+Tonalité
+Key
+Tonalidad
+Tonart
+Tonalità
+Tom
+
+Gamme
+Scale
+Escala
+Tonleiter
+Scala
+Escala
+
+Vitesse
+Speed
+Velocidad
+Tempo
+Velocità
+Velocidade
+
+Intensité
+Strength
+Intensidad
+Stärke
+Intensità
+Intensidade
+
+robot
+robot
+robot
+Roboter
+robot
+robô
+
+Plus grave ou plus aiguë
+Deeper or higher
+Más grave o más aguda
+Tiefer oder höher
+Più grave o più acuta
+Mais grave ou mais aguda
+
+Demi-tons
+Semitones
+Semitonos
+Halbtöne
+Semitoni
+Semitons
+
+Démon
+Demon
+Demonio
+Dämon
+Demone
+Demônio
+
+Grave
+Deep
+Grave
+Tief
+Grave
+Grave
+
+Aigu
+High
+Aguda
+Hoch
+Acuta
+Aguda
+
+Écureuil
+Chipmunk
+Ardilla
+Streifenhörnchen
+Scoiattolo
+Esquilo
+
+Voix métallique
+Metallic voice
+Voz metálica
+Metallische Stimme
+Voce metallica
+Voz metálica
+
+Talkie-walkie, téléphone
+Walkie-talkie, phone
+Walkie-talkie, teléfono
+Walkie-Talkie, Telefon
+Walkie-talkie, telefono
+Walkie-talkie, telefone
+
+Saturation
+Drive
+Saturación
+Verzerrung
+Saturazione
+Saturação
+
+Répète ta voix
+Repeats your voice
+Repite tu voz
+Wiederholt deine Stimme
+Ripete la tua voce
+Repete sua voz
+
+Délai
+Delay
+Retardo
+Verzögerung
+Ritardo
+Atraso
+
+Répétitions
+Repeats
+Repeticiones
+Wiederholungen
+Ripetizioni
+Repetições
+
+Mélange
+Mix
+Mezcla
+Mix
+Mix
+Mistura
+
+De la pièce à la cathédrale
+From a room to a cathedral
+De una habitación a una catedral
+Vom Zimmer bis zur Kathedrale
+Dalla stanza alla cattedrale
+Do quarto à catedral
+
+Taille
+Size
+Tamaño
+Größe
+Dimensione
+Tamanho
+
+Silence entre tes phrases
+Silence between your sentences
+Silencio entre tus frases
+Stille zwischen deinen Sätzen
+Silenzio tra le tue frasi
+Silêncio entre suas frases
+
+Seuil
+Threshold
+Umbral
+Schwelle
+Soglia
+Limiar
+
+Aucun effet allumé
+No effect on
+Ningún efecto activo
+Kein Effekt aktiv
+Nessun effetto attivo
+Nenhum efeito ligado
+
+1 effet allumé
+1 effect on
+1 efecto activo
+1 Effekt aktiv
+1 effetto attivo
+1 efeito ligado
+
+{} effets allumés
+{} effects on
+{} efectos activos
+{} Effekte aktiv
+{} effetti attivi
+{} efeitos ligados
+
+Effets actifs
+Active effects
+Efectos activos
+Aktive Effekte
+Effetti attivi
+Efeitos ativos
+
+Ta voix passe telle quelle. Allume un effet ou choisis un préréglage.
+Your voice goes through as is. Turn on an effect or pick a preset.
+Tu voz pasa tal cual. Activa un efecto o elige un preajuste.
+Deine Stimme bleibt unverändert. Schalte einen Effekt ein oder wähle ein Preset.
+La tua voce passa così com'è. Attiva un effetto o scegli un preset.
+Sua voz passa como está. Ligue um efeito ou escolha uma predefinição.
+
+Couper cet effet
+Turn this effect off
+Desactivar este efecto
+Diesen Effekt ausschalten
+Spegni questo effetto
+Desligar este efeito
+
+Tout couper
+Turn all off
+Desactivar todo
+Alles ausschalten
+Spegni tutto
+Desligar tudo
+
+Une appli écoute ton micro
+An app is listening to your mic
+Una app escucha tu micro
+Eine App hört dein Mikrofon
+Un'app ascolta il tuo microfono
+Um app está ouvindo seu microfone
+
+Personne n'écoute ton micro
+Nothing is listening to your mic
+Nadie escucha tu micro
+Niemand hört dein Mikrofon
+Nessuno ascolta il tuo microfono
+Ninguém está ouvindo seu microfone
+
+APO du micro non joignable
+Mic APO not reachable
+APO del micro no accesible
+Mikrofon-APO nicht erreichbar
+APO del microfono non raggiungibile
+APO do microfone inacessível
+
+Le son n'est envoyé que quand une appli (Discord, OBS…) utilise ton micro.\nLes effets de voix, eux, s'appliquent toujours.
+Sound is only sent while an app (Discord, OBS…) is using your mic.\nVoice effects always apply.
+El sonido solo se envía cuando una app (Discord, OBS…) usa tu micro.\nLos efectos de voz se aplican siempre.
+Ton wird nur gesendet, wenn eine App (Discord, OBS…) dein Mikrofon nutzt.\nStimmeffekte gelten immer.
+L'audio viene inviato solo quando un'app (Discord, OBS…) usa il microfono.\nGli effetti voce si applicano sempre.
+O som só é enviado quando um app (Discord, OBS…) usa seu microfone.\nOs efeitos de voz sempre se aplicam.
+
+joue du son
+playing sound
+reproduce sonido
+spielt Ton
+riproduce audio
+tocando som
+
+silencieuse
+silent
+en silencio
+stumm
+silenziosa
+em silêncio
+
+pas lancée
+not running
+no iniciada
+nicht gestartet
+non avviata
+não iniciado
+
+Active Mixeur sur ton micro
+Enable Mixeur on your mic
+Activa Mixeur en tu micro
+Aktiviere Mixeur für dein Mikrofon
+Attiva Mixeur sul tuo microfono
+Ative o Mixeur no seu microfone
+
+Les effets de voix et le son partagé passent par l'APO du micro. Ouvre Intégration Windows, section Micros, et clique Activer.
+Voice effects and shared sound go through the mic's APO. Open Windows integration, Microphones section, and click Enable.
+Los efectos de voz y el sonido compartido pasan por el APO del micro. Abre Integración con Windows, sección Micrófonos, y haz clic en Activar.
+Stimmeffekte und geteilter Ton laufen über das APO des Mikrofons. Öffne die Windows-Integration, Bereich Mikrofone, und klicke auf Aktivieren.
+Gli effetti voce e l'audio condiviso passano dall'APO del microfono. Apri Integrazione con Windows, sezione Microfoni, e clicca Attiva.
+Os efeitos de voz e o som compartilhado passam pelo APO do microfone. Abra Integração com o Windows, seção Microfones, e clique em Ativar.
+
+Aucun son pour l'instant
+No sounds yet
+Aún no hay sonidos
+Noch keine Sounds
+Ancora nessun suono
+Nenhum som ainda
+
+Clique « Ajouter des sons » ou glisse des MP3, WAV, OGG, FLAC ici
+Click "Add sounds" or drop MP3, WAV, OGG or FLAC files here
+Haz clic en «Añadir sonidos» o arrastra aquí archivos MP3, WAV, OGG o FLAC
+Klicke auf „Sounds hinzufügen“ oder ziehe MP3, WAV, OGG, FLAC hierher
+Clicca «Aggiungi suoni» o trascina qui file MP3, WAV, OGG o FLAC
+Clique em “Adicionar sons” ou arraste arquivos MP3, WAV, OGG ou FLAC para cá
+
+Naturel
+Natural
+Natural
+Natürlich
+Naturale
+Natural
+
+Chanteur
+Singer
+Cantante
+Sänger
+Cantante
+Cantor
+
+Talkie
+Walkie
+Walkie
+Funkgerät
+Walkie
+Walkie
+
+Stade
+Stadium
+Estadio
+Stadion
+Stadio
+Estádio
+
+Suppression de bruit
+Noise suppression
+Supresión de ruido
+Rauschunterdrückung
+Soppressione del rumore
+Supressão de ruído
+
+Retire le clavier, la souris, le ventilo et le souffle de ta voix · IA RNNoise, appliquée avant les effets, la soundboard et la musique
+Removes keyboard, mouse, fan and hiss from your voice · RNNoise AI, applied before the effects, the soundboard and the music
+Quita teclado, ratón, ventilador y soplido de tu voz · IA RNNoise, aplicada antes de los efectos, la soundboard y la música
+Entfernt Tastatur, Maus, Lüfter und Rauschen aus deiner Stimme · RNNoise-KI, wirkt vor Effekten, Soundboard und Musik
+Toglie tastiera, mouse, ventola e fruscio dalla tua voce · IA RNNoise, applicata prima di effetti, soundboard e musica
+Remove teclado, mouse, ventoinha e chiado da sua voz · IA RNNoise, aplicada antes dos efeitos, da soundboard e da música
+
+douce
+soft
+suave
+sanft
+leggera
+suave
+
+normale
+normal
+normal
+normal
+normale
+normal
+
+forte
+strong
+fuerte
+stark
+forte
+forte
+
+Désactivée
+Off
+Desactivada
+Aus
+Disattivata
+Desativada
+
+Tu parles : ta voix passe
+You are talking: your voice goes through
+Hablas: tu voz pasa
+Du sprichst: Deine Stimme kommt durch
+Stai parlando: la tua voce passa
+Você está falando: sua voz passa
+
+Silence : le bruit est coupé
+Silence: the noise is cut
+Silencio: el ruido se corta
+Stille: Das Rauschen ist weg
+Silenzio: il rumore è tagliato
+Silêncio: o ruído é cortado
+
+En direct
+Live
+En directo
+Live
+In diretta
+Ao vivo
+
+Plus c'est fort, plus les bruits entre tes phrases sont coupés.\nSi la fin de tes mots est mangée, baisse l'intensité.
+The stronger it is, the more noise is cut between your sentences.\nIf the ends of your words get swallowed, lower the strength.
+Cuanto más fuerte, más ruido se corta entre tus frases.\nSi se come el final de tus palabras, baja la intensidad.
+Je stärker, desto mehr Geräusche zwischen deinen Sätzen werden entfernt.\nWenn Wortenden verschluckt werden, verringere die Stärke.
+Più è forte, più vengono tagliati i rumori tra le tue frasi.\nSe la fine delle parole viene mangiata, abbassa l'intensità.
+Quanto mais forte, mais ruído é cortado entre suas frases.\nSe o fim das palavras sumir, diminua a intensidade.
+
+M'entendre dans le casque
+Hear myself in the headphones
+Oírme en los auriculares
+Mich im Kopfhörer hören
+Sentirmi nelle cuffie
+Me ouvir no fone
+
+Ta voix, effets compris, renvoyée dans « {} » : pratique pour régler l'autotune ou tester un préréglage.
+Your voice, effects included, played back in "{}": handy to tune the autotune or try a preset.
+Tu voz, con los efectos, de vuelta en «{}»: útil para ajustar el autotune o probar un preajuste.
+Deine Stimme samt Effekten, zurück auf „{}“: praktisch, um Autotune einzustellen oder ein Preset zu testen.
+La tua voce, effetti compresi, rimandata in «{}»: comodo per regolare l'autotune o provare un preset.
+Sua voz, com os efeitos, de volta em “{}”: prático para ajustar o autotune ou testar uma predefinição.
+
+Chromatique
+Chromatic
+Cromática
+Chromatisch
+Cromatica
+Cromática
+
+Majeure
+Major
+Mayor
+Dur
+Maggiore
+Maior
+
+Mineure
+Minor
+Menor
+Moll
+Minore
+Menor
+
+Pentatonique
+Pentatonic
+Pentatónica
+Pentatonisch
+Pentatonica
+Pentatônica
+
+Do
+C
+Do
+C
+Do
+Dó
+
+Do#
+C#
+Do#
+C#
+Do#
+Dó#
+
+Ré
+D
+Re
+D
+Re
+Ré
+
+Ré#
+D#
+Re#
+D#
+Re#
+Ré#
+
+Mi
+E
+Mi
+E
+Mi
+Mi
+
+Fa
+F
+Fa
+F
+Fa
+Fá
+
+Fa#
+F#
+Fa#
+F#
+Fa#
+Fá#
+
+Sol
+G
+Sol
+G
+Sol
+Sol
+
+Sol#
+G#
+Sol#
+G#
+Sol#
+Sol#
+
+La
+A
+La
+A
+La
+Lá
+
+La#
+A#
+La#
+A#
+La#
+Lá#
+
+Si
+B
+Si
+H
+Si
+Si
+
+Ctrl+
+Ctrl+
+Ctrl+
+Strg+
+Ctrl+
+Ctrl+
+
+Maj+
+Shift+
+Mayús+
+Umschalt+
+Maiusc+
+Shift+
+
+Espace
+Space
+Espacio
+Leertaste
+Spazio
+Espaço
+
+PgPréc
+PgUp
+RePág
+Bild↑
+Pag↑
+PgUp
+
+PgSuiv
+PgDn
+AvPág
+Bild↓
+Pag↓
+PgDn
+
+Fin
+End
+Fin
+Ende
+Fine
+End
+
+Début
+Home
+Inicio
+Pos1
+Inizio
+Home
+
+Inser
+Ins
+Insert
+Einfg
+Ins
+Insert
+
+Suppr
+Del
+Supr
+Entf
+Canc
+Delete
+
+Ajouter des sons à la soundboard
+Add sounds to the soundboard
+Añadir sonidos a la soundboard
+Sounds zum Soundboard hinzufügen
+Aggiungi suoni alla soundboard
+Adicionar sons à soundboard
+
+Sons
+Sounds
+Sonidos
+Sounds
+Suoni
+Sons
+
+Tous les fichiers
+All files
+Todos los archivos
+Alle Dateien
+Tutti i file
+Todos os arquivos
+
+ouverture de {}
+opening {}
+abriendo {}
+Öffnen von {}
+apertura di {}
+abrindo {}
+
+format non reconnu ({})
+unknown format ({})
+formato no reconocido ({})
+unbekanntes Format ({})
+formato non riconosciuto ({})
+formato não reconhecido ({})
+
+pas de piste audio
+no audio track
+sin pista de audio
+keine Tonspur
+nessuna traccia audio
+sem faixa de áudio
+
+piste audio illisible
+unreadable audio track
+pista de audio ilegible
+Tonspur nicht lesbar
+traccia audio illeggibile
+faixa de áudio ilegível
+
+codec non pris en charge ({})
+unsupported codec ({})
+códec no compatible ({})
+Codec nicht unterstützt ({})
+codec non supportato ({})
+codec não suportado ({})
+
+lecture ({})
+reading ({})
+lectura ({})
+Lesen ({})
+lettura ({})
+leitura ({})
+
+fichier vide
+empty file
+archivo vacío
+leere Datei
+file vuoto
+arquivo vazio
+
+Windows n'a pas répondu
+Windows did not answer
+Windows no respondió
+Windows hat nicht geantwortet
+Windows non ha risposto
+O Windows não respondeu
+
+capture refusée par Windows
+capture denied by Windows
+captura rechazada por Windows
+Aufnahme von Windows verweigert
+cattura rifiutata da Windows
+captura recusada pelo Windows
+
+pas d'interface
+no interface
+sin interfaz
+keine Schnittstelle
+nessuna interfaccia
+sem interface
+
+identifiant de périphérique invalide
+invalid device identifier
+identificador de dispositivo no válido
+ungültige Gerätekennung
+identificatore del dispositivo non valido
+identificador de dispositivo inválido
+
+périphérique introuvable (débranché ?)
+device not found (unplugged?)
+dispositivo no encontrado (¿desconectado?)
+Gerät nicht gefunden (nicht angeschlossen?)
+dispositivo non trovato (scollegato?)
+dispositivo não encontrado (desconectado?)
+
+format d'entrée introuvable
+input format not found
+formato de entrada no encontrado
+Eingangsformat nicht gefunden
+formato di ingresso non trovato
+formato de entrada não encontrado
+
+démarrage d'un flux : {}
+starting a stream: {}
+inicio de un flujo: {}
+Start eines Streams: {}
+avvio di un flusso: {}
+início de um fluxo: {}
+
+format d'entrée non géré : {}
+unsupported input format: {}
+formato de entrada no compatible: {}
+Eingangsformat nicht unterstützt: {}
+formato di ingresso non supportato: {}
+formato de entrada não suportado: {}
