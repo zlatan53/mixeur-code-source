@@ -1731,19 +1731,15 @@ impl MixerApp {
                                                 "--apo-install".to_string(),
                                                 if flow == system::Flow::Render { "Render" } else { "Capture" }.to_string(),
                                                 ep.guid.clone(),
-                                                system::built_dll().to_string_lossy().to_string(),
                                             ]);
                                         }
                                     }
                                     if r.clicked() {
-                                        let mut args = vec![
+                                        let args = vec![
                                             if ep.installed { "--apo-uninstall" } else { "--apo-install" }.to_string(),
                                             if flow == system::Flow::Render { "Render" } else { "Capture" }.to_string(),
                                             ep.guid.clone(),
                                         ];
-                                        if !ep.installed {
-                                            args.push(system::built_dll().to_string_lossy().to_string());
-                                        }
                                         action = Some(args);
                                     }
                                 });
@@ -1814,7 +1810,6 @@ impl MixerApp {
             "--apo-install".to_string(),
             "Render".to_string(),
             first.guid.clone(),
-            system::built_dll().to_string_lossy().to_string(),
         ];
         let mut run = None;
         ui.add_space(20.0);
@@ -2577,7 +2572,6 @@ impl MixerApp {
                 "--apo-install".to_string(),
                 if s.capture { "Capture" } else { "Render" }.to_string(),
                 s.guid.clone(),
-                system::built_dll().to_string_lossy().to_string(),
             ];
             let busy = self.system_job.is_some();
             widgets::notice(

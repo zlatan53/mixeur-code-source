@@ -17,7 +17,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::install::known_folder;
 use crate::lang::tr;
+
+use windows::Win32::UI::Shell::{FOLDERID_ProgramData, FOLDERID_ProgramFiles, FOLDERID_System};
 
 use anyhow::{Context, anyhow, bail};
 use winreg::RegKey;
@@ -156,22 +159,55 @@ pub fn list_endpoints() -> Vec<Endpoint> {
     out
 }
 
+// Les dossiers sont demandés à Windows, pas aux variables d'environnement : n'importe quel
+// programme de ton compte peut changer celles-ci, et on s'en sert avec les droits admin.
+
 fn program_files_dir() -> PathBuf {
-    PathBuf::from(std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into()))
+    known_folder(&FOLDERID_ProgramFiles)
+        .unwrap_or_else(|| r"C:\Program Files".into())
         .join("Mixeur")
 }
 
 pub fn program_data_dir() -> PathBuf {
-    PathBuf::from(std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into()))
+    known_folder(&FOLDERID_ProgramData)
+        .unwrap_or_else(|| r"C:\ProgramData".into())
         .join("Mixeur")
+}
+
+/// `C:\Windows\System32`.
+pub fn system_dir() -> PathBuf {
+    known_folder(&FOLDERID_System).unwrap_or_else(|| r"C:\Windows\System32".into())
+}
+
+/// Le journal des opérations admin, dans un dossier où seul l'admin peut écrire.
+fn install_log_path() -> PathBuf {
+    program_files_dir().join("install.log")
 }
 
 fn installed_dll() -> PathBuf {
     program_files_dir().join("mixeur_apo.dll")
 }
 
+/// Un programme de Windows, par son chemin complet (sinon Windows le cherche d'abord à côté de
+/// `mixeur.exe`, où un autre programme pourrait déposer un faux) et sans hériter de
+/// l'environnement du compte, qui peut faire charger du code à PowerShell.
+fn system_command(relative: &str) -> Command {
+    let sys = system_dir();
+    let windows = sys.parent().unwrap_or(&sys).to_path_buf();
+    let mut cmd = Command::new(sys.join(relative));
+    cmd.env_clear()
+        .env("SystemRoot", &windows)
+        .env("windir", &windows)
+        .env("TEMP", windows.join("Temp"))
+        .env("TMP", windows.join("Temp"))
+        .env("PATH", &sys)
+        .env("PATHEXT", ".COM;.EXE")
+        .current_dir(&sys);
+    cmd
+}
+
 fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
-    let st = Command::new(cmd)
+    let st = system_command(cmd)
         .args(args)
         .status()
         .with_context(|| format!("lancement de {cmd}"))?;
@@ -182,9 +218,11 @@ fn run(cmd: &str, args: &[&str]) -> anyhow::Result<()> {
 }
 
 fn powershell(script: &str) -> anyhow::Result<()> {
+    // Seulement les modules livrés avec Windows, jamais ceux du dossier Documents.
+    let script = format!(r#"$env:PSModulePath = "$PSHOME\Modules"; {script}"#);
     run(
-        "powershell",
-        &["-NoProfile", "-NonInteractive", "-Command", script],
+        r"WindowsPowerShell\v1.0\powershell.exe",
+        &["-NoProfile", "-NonInteractive", "-Command", &script],
     )
 }
 
@@ -200,8 +238,15 @@ fn start_audio() -> anyhow::Result<()> {
 fn ensure_program_data() -> anyhow::Result<()> {
     let dir = program_data_dir();
     std::fs::create_dir_all(&dir)?;
+    // Tout le monde peut créer un dossier dans ProgramData : si celui-ci renvoie ailleurs, on
+    // donnerait des droits sur un dossier qui n'est pas le nôtre.
+    if is_redirected(&dir)? {
+        bail!("{} est un lien vers un autre dossier", dir.display());
+    }
+    // L'ancien journal (jusqu'à la 0.1.5) était ici.
+    let _ = std::fs::remove_file(dir.join("install.log"));
     run(
-        "icacls",
+        "icacls.exe",
         &[
             &dir.to_string_lossy(),
             "/grant",
@@ -209,6 +254,13 @@ fn ensure_program_data() -> anyhow::Result<()> {
             "/Q",
         ],
     )
+}
+
+/// Lien symbolique, jonction ou autre point de renvoi.
+fn is_redirected(dir: &Path) -> std::io::Result<bool> {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    Ok(std::fs::symlink_metadata(dir)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
 }
 
 fn copy_dll(src: &Path) -> anyhow::Result<()> {
@@ -381,11 +433,11 @@ fn detach(flow: Flow, guid: &str) -> anyhow::Result<()> {
 
 fn install_log(msg: &str) {
     use std::io::Write;
-    let _ = std::fs::create_dir_all(program_data_dir());
+    let _ = std::fs::create_dir_all(program_files_dir());
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(program_data_dir().join("install.log"))
+        .open(install_log_path())
     {
         let _ = writeln!(f, "{msg}");
     }
@@ -451,14 +503,28 @@ pub fn uninstall_all() -> anyhow::Result<()> {
     let restart = start_audio();
     // Une fois le service audio relancé, plus personne ne tient la DLL.
     let _ = std::fs::remove_file(installed_dll());
+    let _ = std::fs::remove_file(install_log_path());
     let _ = std::fs::remove_dir(program_files_dir());
     let _ = std::fs::remove_dir_all(program_data_dir());
     res?;
     restart
 }
 
-/// Point d'entrée du mode admin : `mixeur.exe --apo-install <Render|Capture> <guid> <dll>`
+/// Un identifiant de périphérique, `{8-4-4-4-12}` en hexadécimal, et rien d'autre : il sert à
+/// former des chemins du registre avec les droits admin.
+fn is_guid(s: &str) -> bool {
+    s.len() == 38
+        && s.bytes().enumerate().all(|(i, c)| match i {
+            0 => c == b'{',
+            37 => c == b'}',
+            9 | 14 | 19 | 24 => c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
+/// Point d'entrée du mode admin : `mixeur.exe --apo-install <Render|Capture> <guid>`
 /// ou `--apo-uninstall <Render|Capture> <guid>`. Retourne `None` si ce n'est pas ce mode.
+/// La DLL installée est toujours celle rangée à côté de `mixeur.exe`.
 pub fn run_admin_command(args: &[String]) -> Option<i32> {
     let cmd = args.get(1)?.as_str();
     if cmd != "--apo-install" && cmd != "--apo-uninstall" && cmd != "--apo-uninstall-all" {
@@ -471,17 +537,18 @@ pub fn run_admin_command(args: &[String]) -> Option<i32> {
         let flow = Flow::parse(args.get(2).map(String::as_str).unwrap_or(""))
             .context("type de périphérique")?;
         let guid = args.get(3).context("périphérique manquant")?;
+        if !is_guid(guid) {
+            bail!("identifiant de périphérique invalide");
+        }
         if cmd == "--apo-install" {
-            install(
-                flow,
-                guid,
-                Path::new(args.get(4).context("chemin de la DLL manquant")?),
-            )
+            install(flow, guid, &built_dll())
         } else {
             uninstall(flow, guid)
         }
     })();
     Some(match res {
+        // Tout est retiré : on ne recrée pas un dossier juste pour l'écrire.
+        Ok(()) if cmd == "--apo-uninstall-all" => 0,
         Ok(()) => {
             install_log(&format!("OK : {}", args[1..].join(" ")));
             0
@@ -540,7 +607,7 @@ pub fn apo_last_log() -> Option<String> {
 
 /// Dernière ligne du journal d'installation.
 pub fn install_last_log() -> Option<String> {
-    let text = std::fs::read_to_string(program_data_dir().join("install.log")).ok()?;
+    let text = std::fs::read_to_string(install_log_path()).ok()?;
     text.lines().last().map(str::to_owned)
 }
 
@@ -656,7 +723,8 @@ impl<T> Drop for Link<T> {
 }
 
 fn program_data_str() -> String {
-    std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into())
+    known_folder(&FOLDERID_ProgramData)
+        .map_or_else(|| r"C:\ProgramData".into(), |p| p.to_string_lossy().into_owned())
 }
 
 /// Réglages APO sauvegardés d'un périphérique (relus aussi par l'APO au démarrage du son).
@@ -709,6 +777,46 @@ mod tests {
         let old = serde_json::to_string(&s.apo).unwrap();
         let read = serde_json::from_str::<SavedStrip>(&old).unwrap();
         assert_eq!((read.apo, read.fader_db, read.headroom), (s.apo, None, false));
+    }
+
+    #[test]
+    fn only_real_guids_reach_the_registry() {
+        assert!(is_guid("{617b35af-fb79-44f9-b743-249ba92948d3}"));
+        for bad in [
+            "",
+            "{}",
+            "617b35af-fb79-44f9-b743-249ba92948d3",
+            r"{617b35af-fb79-44f9-b743-249ba92948d3}\..",
+            r"{617b35af\fb79-44f9-b743-249ba92948d3}",
+            "{617b35af-fb79-44f9-b743-249ba9294éé}",
+        ] {
+            assert!(!is_guid(bad), "{bad}");
+        }
+    }
+
+    /// Les commandes admin marchent sans l'environnement du compte (ici sans rien changer).
+    #[test]
+    fn system_programs_run_from_their_full_path() {
+        powershell("if ((Get-Service -Name Audiosrv).Name -ne 'Audiosrv') { exit 1 }").unwrap();
+        assert!(powershell("exit 3").is_err());
+        let dir = std::env::temp_dir().join(format!("mixeur-droits-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        run(
+            "icacls.exe",
+            &[&dir.to_string_lossy(), "/grant", "*S-1-5-19:(OI)(CI)M", "/Q"],
+        )
+        .unwrap();
+        assert!(!is_redirected(&dir).unwrap());
+        // Une jonction se crée sans droits admin : elle doit être repérée.
+        let link = dir.with_extension("lien");
+        run(
+            "cmd.exe",
+            &["/d", "/c", "mklink", "/J", &link.to_string_lossy(), &dir.to_string_lossy()],
+        )
+        .unwrap();
+        assert!(is_redirected(&link).unwrap());
+        std::fs::remove_dir(&link).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
     }
 
     /// Lecture seule, sans admin : liste les périphériques et l'état de l'APO.

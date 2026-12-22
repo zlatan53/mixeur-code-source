@@ -49,7 +49,7 @@ pub fn run_cli(args: &[String]) -> Option<i32> {
     }))
 }
 
-fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
+pub fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let s = p.to_string().ok();
@@ -260,14 +260,16 @@ fn delete_command(dir: &Path) -> Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let files = FILES.map(|f| format!("\"{}\"", dir.join(f).display()));
-    let mut cmd = Command::new("cmd");
+    let sys = system::system_dir();
+    let mut cmd = Command::new(sys.join("cmd.exe"));
     // `raw_arg` : `cmd` ne comprend pas les guillemets échappés (\") que `arg` produirait.
     cmd.raw_arg(format!(
         "/d /c \"ping 127.0.0.1 -n 3 > nul & del /q {} & rmdir \"{}\"\"",
         files.join(" "),
         dir.display()
     ))
-    .current_dir(std::env::temp_dir())
+    // `cmd` cherche `ping` d'abord dans le dossier courant : pas un dossier ouvert à tous.
+    .current_dir(sys)
     .creation_flags(CREATE_NO_WINDOW);
     cmd
 }

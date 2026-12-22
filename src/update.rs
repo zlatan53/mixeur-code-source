@@ -23,6 +23,13 @@ use windows::core::{HSTRING, PCWSTR, w};
 pub const REPO: &str = include_str!("../release-repo.txt").trim_ascii();
 const PUBLIC_KEY: &str = include_str!("../release-key.pub");
 const SETUP_ASSET: &str = "MixeurSetup.exe";
+/// Aucun fichier publié n'approche cette taille : au-delà, on arrête de télécharger.
+const MAX_DOWNLOAD: usize = 200 << 20;
+
+/// La version, écrite dans mixeur.exe donc dans l'installateur, donc couverte par la signature.
+/// Sans elle, une ancienne version (bien signée) pourrait être republiée sous un numéro récent.
+const VERSION_TAG: &str = "MixeurReleaseVersion=";
+const VERSION_MARK: &str = concat!("MixeurReleaseVersion=", env!("CARGO_PKG_VERSION"), ";");
 
 #[derive(Clone, Debug)]
 pub struct Release {
@@ -33,6 +40,8 @@ pub struct Release {
 }
 
 pub fn current_version() -> &'static str {
+    // Sans cet usage, l'optimiseur retire l'étiquette de l'exécutable final.
+    std::hint::black_box(VERSION_MARK);
     env!("CARGO_PKG_VERSION")
 }
 
@@ -123,6 +132,9 @@ fn http_get(url: &str, accept: &str) -> Result<(u32, Vec<u8>), String> {
                     break;
                 }
                 let start = body.len();
+                if start + avail as usize > MAX_DOWNLOAD {
+                    return Err(trf!("réponse illisible ({})", "> 200 Mo"));
+                }
                 body.resize(start + avail as usize, 0);
                 let mut read = 0u32;
                 WinHttpReadData(
@@ -207,6 +219,21 @@ pub fn signature_ok(data: &[u8], sig_hex: &str) -> bool {
     key.verify(data, &Signature::from_bytes(&sig)).is_ok()
 }
 
+/// La version inscrite dans un installateur.
+fn embedded_version(setup: &[u8]) -> Option<&str> {
+    let tag = VERSION_TAG.as_bytes();
+    setup
+        .windows(tag.len())
+        .enumerate()
+        .filter(|(_, w)| *w == tag)
+        .find_map(|(i, _)| {
+            let rest = &setup[i + tag.len()..];
+            let end = rest.iter().take(16).position(|c| *c == b';')?;
+            let v = std::str::from_utf8(&rest[..end]).ok()?;
+            v.bytes().all(|c| c.is_ascii_digit() || c == b'.').then_some(v)
+        })
+}
+
 /// Télécharge l'installateur et sa signature, vérifie, et retourne le chemin de l'installateur.
 pub fn download(r: &Release) -> Result<PathBuf, String> {
     let (s1, setup) = http_get(&r.setup_url, "application/octet-stream")?;
@@ -214,7 +241,10 @@ pub fn download(r: &Release) -> Result<PathBuf, String> {
     if s1 != 200 || s2 != 200 || setup.is_empty() {
         return Err(trf!("téléchargement impossible (réponses {} / {})", s1, s2));
     }
-    if !signature_ok(&setup, &String::from_utf8_lossy(&sig)) {
+    // Signé par ta clé, et bien la version annoncée.
+    if !signature_ok(&setup, &String::from_utf8_lossy(&sig))
+        || embedded_version(&setup) != Some(r.version.as_str())
+    {
         return Err(
             tr("la mise à jour téléchargée n'est pas signée avec ta clé : elle est refusée par sécurité.")
                 .into(),
@@ -365,6 +395,16 @@ mod tests {
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(!is_newer("0.0.9", "0.1.0"));
         assert!(!is_newer("n'importe quoi", "0.1.0"));
+    }
+
+    #[test]
+    fn version_is_read_from_the_installer() {
+        assert_eq!(embedded_version(VERSION_MARK.as_bytes()), Some(current_version()));
+        // L'étiquette seule (celle que cherche ce code) est aussi dans l'exécutable.
+        let file = b"..MixeurReleaseVersion=abc\0..MixeurReleaseVersion=1.2.3;..";
+        assert_eq!(embedded_version(file), Some("1.2.3"));
+        assert_eq!(embedded_version(b"MixeurReleaseVersion="), None);
+        assert_eq!(embedded_version(b"rien"), None);
     }
 
     #[test]

@@ -1,5 +1,9 @@
 # CRT statique : mixeur.exe et la DLL de l'APO ne dépendent pas de vcruntime140.dll.
 # Indispensable pour l'APO : audiodg.exe (service Windows) le charge sans les redistribuables
 # Visual C++ installés.
+#
+# DEPENDENTLOADFLAG : les DLL de Windows sont chargées depuis System32 seulement, jamais une
+# fausse posée à côté de l'exe (dans Téléchargements, par exemple).
+# (build-installer.ps1 reprend ces options : les changer aux deux endroits.)
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

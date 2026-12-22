@@ -37,6 +37,19 @@ if ($Publish) {
     [IO.File]::WriteAllText((Join-Path $PSScriptRoot "Cargo.toml"), $cargo, (New-Object Text.UTF8Encoding $false))
 }
 
+# Rust écrit dans l'exécutable le chemin des fichiers compilés, donc ton nom d'utilisateur
+# Windows : on les remplace par des noms neutres. (Cette variable remplace les options de
+# .cargo/config.toml, d'où leur répétition ici.)
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    "-Ctarget-feature=+crt-static",
+    "-Clink-arg=/DEPENDENTLOADFLAG:0x800",
+    "--remap-path-prefix=$env:USERPROFILE=~",
+    "--remap-path-prefix=$cargoHome=cargo",
+    "--remap-path-prefix=$PSScriptRoot=mixeur"
+) -join [char]0x1f
+try {
+
 Write-Host "1/4  Compilation de Mixeur et de l'APO (profil dist)..." -ForegroundColor Cyan
 cargo build --profile dist -p mixeur -p mixeur-apo
 if ($LASTEXITCODE -ne 0) { throw "La compilation de Mixeur a échoué." }
@@ -45,8 +58,29 @@ Write-Host "2/4  Compilation de l'installateur..." -ForegroundColor Cyan
 cargo build --profile dist -p mixeur-setup
 if ($LASTEXITCODE -ne 0) { throw "La compilation de l'installateur a échoué." }
 
+} finally { Remove-Item Env:CARGO_ENCODED_RUSTFLAGS }
+
 $target = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).target_directory
 $setup = Join-Path $target "dist\MixeurSetup.exe"
+
+# Rien de personnel ne doit partir en ligne : ni nom d'utilisateur, ni nom du PC, ni dossiers.
+$version = [regex]::Match((Get-Content Cargo.toml -Raw -Encoding UTF8), '(?m)^version = "([^"]+)"').Groups[1].Value
+$private = @("\Users\$env:USERNAME", "/Users/$env:USERNAME", $env:COMPUTERNAME, $PSScriptRoot, $PSScriptRoot.Replace("\", "/"))
+foreach ($name in "mixeur.exe", "mixeur_apo.dll", "MixeurSetup.exe") {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $target "dist\$name"))
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
+    $wide = $text.Replace("`0", "")   # les textes UTF-16 de Windows
+    foreach ($p in $private) {
+        if ($text.IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+            $wide.IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            throw "$name contient une information personnelle ($p) : rien n'est publié."
+        }
+    }
+    # Mixeur refuse une mise à jour qui ne porte pas son numéro de version.
+    if ($name -eq "MixeurSetup.exe" -and -not $text.Contains("MixeurReleaseVersion=$version;")) {
+        throw "La version $version n'est pas inscrite dans l'installateur."
+    }
+}
 
 Write-Host "3/4  Signature..." -ForegroundColor Cyan
 cargo run -q -p mixeur-release -- sign $setup

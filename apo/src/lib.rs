@@ -62,6 +62,10 @@ static LIVE_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 fn log(msg: &str) {
     let path = std::env::var("ProgramData").unwrap_or_else(|_| "C:\\ProgramData".into())
         + "\\Mixeur\\apo.log";
+    // Quelques lignes à chaque son ouvert : on repart de zéro au-delà de 1 Mo.
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = std::fs::remove_file(&path);
+    }
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
