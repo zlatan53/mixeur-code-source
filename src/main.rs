@@ -12,6 +12,7 @@ mod logo;
 mod lang;
 mod loopback;
 mod micfeed;
+mod motion;
 mod presets;
 mod setup_ui;
 mod soundboard;

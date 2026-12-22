@@ -15,6 +15,7 @@ use egui_phosphor::regular as icon;
 
 use crate::lang::tr;
 use crate::install::{self, Options};
+use crate::motion::{self, mix};
 use crate::theme::*;
 use crate::widgets;
 use crate::{config, filepick, logo, startup};
@@ -84,26 +85,23 @@ fn header(ui: &mut Ui, logo_tex: &mut Option<egui::TextureHandle>, title: &str, 
 
 /// Une option à cocher : titre, explication, interrupteur à droite.
 fn option_row(ui: &mut Ui, ic: &str, title: &str, sub: &str, on: &mut bool) {
+    let lit = motion::toward(ui, ("option", title), *on);
     Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(
             1.0,
-            if *on {
-                accent().gamma_multiply(0.5)
-            } else {
-                BORDER
-            },
+            mix(BORDER, accent().gamma_multiply(0.5), lit),
         ))
         .corner_radius(10)
         .inner_margin(Margin::symmetric(14, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(ic).size(18.0).color(if *on {
-                    accent()
-                } else {
-                    TEXT_MUTED
-                }));
+                ui.label(RichText::new(ic).size(18.0).color(mix(
+                    TEXT_MUTED,
+                    accent(),
+                    lit,
+                )));
                 ui.add_space(4.0);
                 // Texte limité en largeur : il passe à la ligne au lieu de pousser l'interrupteur.
                 let text_w = ui.available_width() - 56.0;
@@ -125,25 +123,21 @@ fn option_row(ui: &mut Ui, ic: &str, title: &str, sub: &str, on: &mut bool) {
 /// Points d'étape (●●○○).
 fn steps(ui: &mut Ui, current: usize, total: usize) {
     let (r, _) = ui.allocate_exact_size(vec2(total as f32 * 18.0, 10.0), Sense::hover());
+    let at = motion::follow(ui, "etapes", current as f32, 0.26);
     for i in 0..total {
         let c = pos2(r.left() + 5.0 + i as f32 * 18.0, r.center().y);
-        if i == current {
-            ui.painter().rect_filled(
-                Rect::from_center_size(c + vec2(4.0, 0.0), vec2(18.0, 8.0)),
-                4.0,
-                accent(),
-            );
+        // 1 = l'étape en cours (le point allongé), qui passe de l'un à l'autre.
+        let w = (1.0 - (i as f32 - at).abs()).max(0.0);
+        let rest = if i < current {
+            accent().gamma_multiply(0.6)
         } else {
-            ui.painter().circle_filled(
-                c,
-                4.0,
-                if i < current {
-                    accent().gamma_multiply(0.6)
-                } else {
-                    BORDER_STRONG
-                },
-            );
-        }
+            BORDER_STRONG
+        };
+        ui.painter().rect_filled(
+            Rect::from_center_size(c + vec2(4.0 * w, 0.0), vec2(8.0 + 10.0 * w, 8.0)),
+            4.0,
+            mix(rest, accent(), w),
+        );
     }
 }
 
@@ -547,12 +541,12 @@ impl eframe::App for SetupApp {
                 };
                 header(ui, &mut self.logo, "Mixeur", sub);
                 ui.add_space(20.0);
-                match self.step {
+                motion::page(ui, "etape", self.step, |ui| match self.step {
                     0 => self.welcome(ui),
                     1 => self.location(ui),
                     2 => self.options(ui),
                     _ => self.finished(ui),
-                }
+                });
             });
     }
 }

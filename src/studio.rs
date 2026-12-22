@@ -22,6 +22,7 @@ use crate::hotkeys::{Action, Binding, Hotkey, Hotkeys};
 use crate::loopback;
 use crate::micfeed::MicFeed;
 use crate::soundboard::{self, Clip, RATE};
+use crate::motion::{self, mix};
 use crate::theme::*;
 use crate::widgets::{self, section_label};
 
@@ -813,14 +814,24 @@ impl Studio {
         } else {
             CursorIcon::Default
         });
-        let p = ui.painter();
-        let (fill, stroke) = if playing {
-            (accent().gamma_multiply(0.10), accent())
-        } else if resp.hovered() {
-            (SURFACE_2, BORDER_STRONG)
-        } else {
-            (SURFACE, BORDER)
-        };
+        let h = motion::hover(ui, &resp);
+        let on = motion::toward(ui, ("pad-joue", s.id), playing);
+        let shown = motion::appear(ui, ("pad", s.id), (), 0.25);
+        let rect = rect.shrink(1.5 * motion::press(ui, &resp) + 4.0 * (1.0 - shown));
+        let mut painter = ui.painter().clone();
+        painter.multiply_opacity(shown);
+        let p = &painter;
+        // Le départ d'un son : un liseré qui s'écarte du pad.
+        if let Some(t) = s.started.filter(|_| motion::enabled()) {
+            let t = motion::ease(t.elapsed().as_secs_f32() / 0.4);
+            if t < 1.0 {
+                let ring = Stroke::new(1.5, accent().gamma_multiply(0.7 * (1.0 - t)));
+                p.rect_stroke(rect.expand(5.0 * t), 10.0 + 5.0 * t, ring, StrokeKind::Inside);
+                ui.ctx().request_repaint();
+            }
+        }
+        let fill = mix(mix(SURFACE, SURFACE_2, h), accent().gamma_multiply(0.10), on);
+        let stroke = mix(mix(BORDER, BORDER_STRONG, h), accent(), on);
         p.rect(
             rect,
             10.0,
@@ -829,27 +840,22 @@ impl Studio {
             StrokeKind::Inside,
         );
 
-        let ic = if s.error.is_some() {
-            icon::WARNING_CIRCLE
-        } else if playing {
-            icon::WAVEFORM
+        if let (Some(clip), Some(t)) = (&s.clip, s.started) {
+            wave_bars(p, rect.min + vec2(15.0, 18.0), clip, t.elapsed().as_secs_f32());
         } else {
-            icon::MUSIC_NOTE
-        };
-        let ic_color = if s.error.is_some() {
-            DANGER
-        } else if playing {
-            accent()
-        } else {
-            TEXT_MUTED
-        };
-        p.text(
-            rect.min + vec2(14.0, 18.0),
-            Align2::LEFT_CENTER,
-            ic,
-            body(17.0),
-            ic_color,
-        );
+            let (ic, color) = if s.error.is_some() {
+                (icon::WARNING_CIRCLE, DANGER)
+            } else {
+                (icon::MUSIC_NOTE, TEXT_MUTED)
+            };
+            p.text(
+                rect.min + vec2(14.0, 18.0),
+                Align2::LEFT_CENTER,
+                ic,
+                body(17.0),
+                color,
+            );
+        }
         if let Some(hk) = s.hotkey {
             // Le raccourci, en petite touche de clavier (rouge s'il est déjà pris ailleurs).
             let color = if hk_failed { DANGER } else { TEXT_MUTED };
@@ -964,6 +970,27 @@ impl Studio {
 }
 
 // ───────────────────────── morceaux d'interface ─────────────────────────
+
+/// Quatre barres qui suivent le vrai son du pad : son niveau maintenant, et juste avant.
+fn wave_bars(p: &egui::Painter, left: egui::Pos2, clip: &Clip, secs: f32) {
+    const STEP: usize = RATE as usize / 25; // 40 ms par barre
+    let end = (secs * RATE as f32) as usize;
+    for k in 0..4 {
+        let to = end.saturating_sub(k * STEP).min(clip.len());
+        let peak = clip[to.saturating_sub(STEP)..to]
+            .iter()
+            .map(|[l, r]| l.unsigned_abs().max(r.unsigned_abs()))
+            .max()
+            .unwrap_or(0);
+        let h = 3.0 + 13.0 * (peak as f32 / 32768.0).sqrt();
+        let x = left.x + (3 - k) as f32 * 4.5;
+        p.rect_filled(
+            Rect::from_center_size(pos2(x + 1.25, left.y), vec2(2.5, h)),
+            1.25,
+            accent(),
+        );
+    }
+}
 
 fn pct(x: f32) -> String {
     format!("{:.0} %", x * 100.0)
@@ -1163,16 +1190,13 @@ fn fx_slot(ui: &mut Ui, k: usize, w: f32, v: &mut VoiceSettings, pitch: f32) {
 }
 
 /// Le cadre commun : même taille pour toutes les cartes, contenu aligné en haut.
-fn card_frame(ui: &mut Ui, w: f32, active: bool, content: impl FnOnce(&mut Ui)) {
+/// `lit` : 1 = effet allumé.
+fn card_frame(ui: &mut Ui, w: f32, lit: f32, content: impl FnOnce(&mut Ui)) {
     Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(
             1.0,
-            if active {
-                accent().gamma_multiply(0.7)
-            } else {
-                BORDER
-            },
+            mix(BORDER, accent().gamma_multiply(0.7), lit),
         ))
         .corner_radius(10)
         .inner_margin(Margin::same(14))
@@ -1188,24 +1212,17 @@ fn card_frame(ui: &mut Ui, w: f32, active: bool, content: impl FnOnce(&mut Ui)) 
 
 /// En-tête commun : tuile d'icône, nom, description, interrupteur, puis un filet.
 fn card_header(ui: &mut Ui, ic: &str, title: &str, subtitle: &str, on: Option<&mut bool>) {
-    let lit = on.as_ref().is_none_or(|b| **b);
+    let lit = motion::toward(ui, ("effet", title), on.as_ref().is_none_or(|b| **b));
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
-        ui.painter().rect_filled(
-            r,
-            9.0,
-            if lit {
-                accent().gamma_multiply(0.16)
-            } else {
-                SURFACE_3
-            },
-        );
+        ui.painter()
+            .rect_filled(r, 9.0, mix(SURFACE_3, accent().gamma_multiply(0.16), lit));
         ui.painter().text(
             r.center(),
             Align2::CENTER_CENTER,
             ic,
             body(18.0),
-            if lit { accent() } else { TEXT_MUTED },
+            mix(TEXT_MUTED, accent(), lit),
         );
         ui.add_space(2.0);
         let text_w = ui.available_width() - if on.is_some() { 44.0 } else { 0.0 };
@@ -1242,7 +1259,8 @@ fn fx_card(
     let (ic, title) = (FX_NAMES[k].0, tr(FX_NAMES[k].1));
     let Some(on) = on else { return };
     let active = *on;
-    card_frame(ui, w, active, |ui| {
+    let lit = motion::toward(ui, ("effet", title), active);
+    card_frame(ui, w, lit, |ui| {
         card_header(ui, ic, title, subtitle, Some(on));
         ui.add_enabled_ui(active, content);
     });
@@ -1256,7 +1274,7 @@ fn summary_card(ui: &mut Ui, w: f32, v: &mut VoiceSettings) {
         .filter(|(_, b)| ***b)
         .map(|(i, _)| i)
         .collect();
-    card_frame(ui, w, false, |ui| {
+    card_frame(ui, w, 0.0, |ui| {
         let sub = match on.len() {
             0 => tr("Aucun effet allumé").to_string(),
             1 => tr("1 effet allumé").to_string(),
@@ -1315,7 +1333,15 @@ fn listening_chip(ui: &mut Ui, linked: bool, listening: bool) {
         Stroke::new(1.0, BORDER),
         StrokeKind::Inside,
     );
-    p.circle_filled(pos2(rect.left() + 13.0, rect.center().y), 3.5, dot);
+    let c = pos2(rect.left() + 13.0, rect.center().y);
+    // Une onde qui part du point : c'est en direct.
+    if linked
+        && listening
+        && let Some(t) = motion::cycle(ui, 2.0)
+    {
+        p.circle_filled(c, 3.5 + 5.0 * motion::ease(t), dot.gamma_multiply(0.35 * (1.0 - t)));
+    }
+    p.circle_filled(c, 3.5, dot);
     p.galley(
         pos2(rect.left() + 23.0, rect.center().y - galley.size().y / 2.0),
         galley,
@@ -1330,19 +1356,12 @@ fn listening_chip(ui: &mut Ui, linked: bool, listening: bool) {
 /// Tuile d'appli à partager. Retourne `true` si l'interrupteur a changé.
 fn app_tile(ui: &mut Ui, exe: &str, running: bool, playing: bool, on: &mut bool) -> bool {
     let mut changed = false;
+    let lit = motion::toward(ui, ("appli", exe), *on);
     Frame::new()
-        .fill(if *on {
-            accent().gamma_multiply(0.08)
-        } else {
-            SURFACE_2
-        })
+        .fill(mix(SURFACE_2, accent().gamma_multiply(0.08), lit))
         .stroke(Stroke::new(
             1.0,
-            if *on {
-                accent().gamma_multiply(0.6)
-            } else {
-                BORDER
-            },
+            mix(BORDER, accent().gamma_multiply(0.6), lit),
         ))
         .corner_radius(8)
         .inner_margin(Margin::symmetric(12, 8))
@@ -1529,15 +1548,12 @@ fn presets() -> Vec<(&'static str, VoiceSettings)> {
 /// c'est le nettoyage de base de ta voix).
 fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
     let on = v.noise_on;
+    let lit = motion::toward(ui, ("effet", tr("Suppression de bruit")), on);
     Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(
             1.0,
-            if on {
-                accent().gamma_multiply(0.7)
-            } else {
-                BORDER
-            },
+            mix(BORDER, accent().gamma_multiply(0.7), lit),
         ))
         .corner_radius(10)
         .inner_margin(Margin::same(16))
@@ -1589,7 +1605,10 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
-                            ui.painter().circle_filled(r.center(), 4.5, dot);
+                            let s = motion::toward(ui, "tu-parles", speaking);
+                            let halo = accent().gamma_multiply(0.22 * s);
+                            ui.painter().circle_filled(r.center(), 4.5 + 4.0 * s, halo);
+                            ui.painter().circle_filled(r.center(), 4.5, mix(dot, accent(), s));
                             ui.label(RichText::new(txt).size(13.0).color(TEXT));
                         });
                     });
@@ -1610,12 +1629,13 @@ fn noise_card(ui: &mut Ui, v: &mut VoiceSettings, vad: f32) {
 
 /// "M'entendre dans le casque" : ta voix (effets compris) renvoyée dans ta sortie par défaut.
 fn monitor_card(ui: &mut Ui, on: &mut bool, db: &mut f32, output: &str) {
-    let lit = *on;
+    let active = *on;
+    let lit = motion::toward(ui, "retour-micro", active);
     Frame::new()
         .fill(SURFACE)
         .stroke(Stroke::new(
             1.0,
-            if lit { accent().gamma_multiply(0.7) } else { BORDER },
+            mix(BORDER, accent().gamma_multiply(0.7), lit),
         ))
         .corner_radius(10)
         .inner_margin(Margin::same(16))
@@ -1626,14 +1646,14 @@ fn monitor_card(ui: &mut Ui, on: &mut bool, db: &mut f32, output: &str) {
                 ui.painter().rect_filled(
                     r,
                     9.0,
-                    if lit { accent().gamma_multiply(0.16) } else { SURFACE_3 },
+                    mix(SURFACE_3, accent().gamma_multiply(0.16), lit),
                 );
                 ui.painter().text(
                     r.center(),
                     Align2::CENTER_CENTER,
                     icon::HEADPHONES,
                     body(18.0),
-                    if lit { accent() } else { TEXT_MUTED },
+                    mix(TEXT_MUTED, accent(), lit),
                 );
                 ui.add_space(2.0);
                 ui.vertical(|ui| {
@@ -1653,7 +1673,7 @@ fn monitor_card(ui: &mut Ui, on: &mut bool, db: &mut f32, output: &str) {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     widgets::switch(ui, on);
                     ui.add_space(16.0);
-                    ui.add_enabled_ui(lit, |ui| {
+                    ui.add_enabled_ui(active, |ui| {
                         ui.vertical(|ui| {
                             ui.set_width(240.0);
                             widgets::slider(ui, tr("Volume"), db, -30.0..=6.0, 0.0, |x| {

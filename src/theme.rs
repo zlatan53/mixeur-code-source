@@ -149,7 +149,8 @@ fn apply_style(ctx: &egui::Context) {
         style.spacing.button_padding = vec2(10.0, 6.0);
         style.spacing.interact_size = vec2(40.0, 28.0);
         style.spacing.slider_width = 130.0;
-        style.animation_time = 0.08;
+        // Fenêtres, menus et bulles d'aide : fondu à l'ouverture (celles de Windows décident).
+        style.animation_time = if crate::motion::enabled() { 0.14 } else { 0.0 };
 
         let mut v = Visuals::dark();
         v.panel_fill = BG;

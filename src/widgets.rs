@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 
 use crate::lang::tr;
+use crate::motion::{self, mix};
 use crate::theme::*;
 
 pub const FADER_MIN_DB: f32 = -60.0;
@@ -23,18 +24,25 @@ pub fn section_label(ui: &mut Ui, text: &str) {
 
 /// Bouton carré avec une icône Phosphor. `active` = état allumé (fond accent).
 pub fn icon_button(ui: &mut Ui, icon: &str, active: bool, tooltip: &str) -> Response {
+    turning_button(ui, icon, active, tooltip, 0.0)
+}
+
+/// Le même, dont l'icône tourne de `turn` radians quand il s'allume (l'engrenage).
+pub fn turning_button(
+    ui: &mut Ui,
+    icon: &str,
+    active: bool,
+    tooltip: &str,
+    turn: f32,
+) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
     let resp = resp
         .on_hover_text(tooltip)
         .on_hover_cursor(CursorIcon::PointingHand);
+    let on = motion::toward(ui, (resp.id, "actif"), active);
+    let (rect, (fill, stroke, fg)) = button_look(ui, &resp, rect, on, (accent(), accent(), BG));
+    let angle = motion::follow(ui, (resp.id, "tour"), if active { turn } else { 0.0 }, 0.3);
     let p = ui.painter();
-    let (fill, stroke, fg) = if active {
-        (accent(), accent(), BG)
-    } else if resp.hovered() {
-        (SURFACE_3, BORDER_STRONG, TEXT)
-    } else {
-        (SURFACE_2, BORDER, TEXT_MUTED)
-    };
     p.rect(
         rect,
         RADIUS,
@@ -42,8 +50,33 @@ pub fn icon_button(ui: &mut Ui, icon: &str, active: bool, tooltip: &str) -> Resp
         Stroke::new(1.0, stroke),
         StrokeKind::Inside,
     );
-    p.text(rect.center(), Align2::CENTER_CENTER, icon, body(16.0), fg);
+    let glyph = p.layout_no_wrap(icon.into(), body(16.0), fg);
+    p.add(
+        egui::epaint::TextShape::new(rect.center() - glyph.size() / 2.0, glyph, fg)
+            .with_angle_and_anchor(angle, Align2::CENTER_CENTER),
+    );
     resp
+}
+
+type Look = (Color32, Color32, Color32);
+
+/// L'aspect d'un bouton (cadre, puis fond, bord, texte) entre repos, survol et allumé, en fondu.
+/// Il s'enfonce un peu sous le clic.
+fn button_look(ui: &Ui, resp: &Response, rect: Rect, on: f32, lit: Look) -> (Rect, Look) {
+    let h = motion::hover(ui, resp);
+    let off = (
+        mix(SURFACE_2, SURFACE_3, h),
+        mix(BORDER, BORDER_STRONG, h),
+        mix(TEXT_MUTED, TEXT, h),
+    );
+    (
+        rect.shrink(motion::press(ui, resp)),
+        (
+            mix(off.0, lit.0, on),
+            mix(off.1, lit.1, on),
+            mix(off.2, lit.2, on),
+        ),
+    )
 }
 
 /// Bouton principal avec icône + texte. `filled` = fond accent.
@@ -53,12 +86,13 @@ pub fn primary_button(ui: &mut Ui, icon: &str, label: &str, filled: bool) -> Res
         .layout_no_wrap(label.into(), semibold(13.0), TEXT);
     let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 50.0, 32.0), Sense::click());
     let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+    let h = motion::hover(ui, &resp);
+    let rect = rect.shrink(motion::press(ui, &resp));
     let p = ui.painter();
-    let (fill, stroke, fg) = match (filled, resp.hovered()) {
-        (true, false) => (accent(), accent(), BG),
-        (true, true) => (accent().gamma_multiply(0.88), accent(), BG),
-        (false, false) => (SURFACE_2, BORDER_STRONG, TEXT),
-        (false, true) => (SURFACE_3, BORDER_STRONG, TEXT),
+    let (fill, stroke, fg) = if filled {
+        (mix(accent(), accent().gamma_multiply(0.88), h), accent(), BG)
+    } else {
+        (mix(SURFACE_2, SURFACE_3, h), BORDER_STRONG, TEXT)
     };
     p.rect(
         rect,
@@ -88,12 +122,9 @@ pub fn route_chip(ui: &mut Ui, label: &str, on: bool, tooltip: &str) -> Response
     let resp = resp
         .on_hover_text(tooltip)
         .on_hover_cursor(CursorIcon::PointingHand);
+    let on = motion::toward(ui, (resp.id, "actif"), on);
+    let (rect, (fill, stroke, fg)) = button_look(ui, &resp, rect, on, (accent(), accent(), BG));
     let p = ui.painter();
-    let (fill, stroke, fg) = match (on, resp.hovered()) {
-        (true, _) => (accent(), accent(), BG),
-        (false, true) => (SURFACE_3, BORDER_STRONG, TEXT),
-        (false, false) => (SURFACE_2, BORDER, TEXT_MUTED),
-    };
     p.rect(
         rect,
         RADIUS,
@@ -130,6 +161,8 @@ pub fn tag(ui: &mut Ui, label: &str) {
 
 /// Encadré d'information (ou d'avertissement) avec une icône.
 pub fn notice(ui: &mut Ui, icon: &str, color: Color32, text: &str) {
+    let shown = motion::appear(ui, ("avis", text), (), 0.25);
+    let (color, text_color) = (color.gamma_multiply(shown), TEXT.gamma_multiply(shown));
     egui::Frame::new()
         .fill(color.gamma_multiply(0.07))
         .stroke(Stroke::new(1.0, color.gamma_multiply(0.28)))
@@ -139,7 +172,7 @@ pub fn notice(ui: &mut Ui, icon: &str, color: Color32, text: &str) {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 ui.label(egui::RichText::new(icon).size(15.0).color(color));
-                ui.add(egui::Label::new(egui::RichText::new(text).color(TEXT)).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(text).color(text_color)).wrap());
             });
         });
 }
@@ -151,21 +184,21 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
         *on = !*on;
         resp.mark_changed();
     }
-    let t = ui.ctx().animate_bool_with_time(resp.id, *on, 0.12);
+    let t = motion::toward(ui, (resp.id, "actif"), *on);
     let p = ui.painter();
-    let track = if *on { accent() } else { SURFACE_3 };
+    let track = mix(SURFACE_3, accent(), t);
     p.rect(
         rect,
         9.0,
         track,
-        Stroke::new(1.0, if *on { accent() } else { BORDER_STRONG }),
+        Stroke::new(1.0, mix(BORDER_STRONG, accent(), t)),
         StrokeKind::Inside,
     );
     let x = egui::lerp((rect.left() + 9.0)..=(rect.right() - 9.0), t);
     p.circle_filled(
         pos2(x, rect.center().y),
         6.0,
-        if *on { BG } else { TEXT_MUTED },
+        mix(TEXT_MUTED, BG, t),
     );
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -229,6 +262,8 @@ pub fn fader(ui: &mut Ui, gain_db: &mut f32, height: f32) -> Response {
         resp.mark_changed();
     }
 
+    let shown = motion::follow(ui, (resp.id, "valeur"), fader_t(*gain_db), 0.22);
+    let h = motion::hover(ui, &resp);
     let p = ui.painter();
     for db in [12.0, 6.0, 0.0, -6.0, -12.0, -24.0, -40.0, -60.0] {
         let y = y_of(db);
@@ -254,7 +289,7 @@ pub fn fader(ui: &mut Ui, gain_db: &mut f32, height: f32) -> Response {
     }
     let track = Rect::from_min_max(pos2(track_x - 2.0, top), pos2(track_x + 2.0, bottom));
     p.rect_filled(track, 2.0, SURFACE_3);
-    let cap_y = y_of(*gain_db);
+    let cap_y = bottom - shown * (bottom - top);
     p.rect_filled(
         Rect::from_min_max(pos2(track_x - 2.0, cap_y), pos2(track_x + 2.0, bottom)),
         2.0,
@@ -262,11 +297,10 @@ pub fn fader(ui: &mut Ui, gain_db: &mut f32, height: f32) -> Response {
     );
 
     let cap = Rect::from_center_size(pos2(track_x, cap_y), vec2(22.0, 12.0));
-    let hovered = resp.hovered() || resp.dragged();
     p.rect(
         cap,
         3.0,
-        if hovered { TEXT } else { rgb_gray(0xd8) },
+        mix(rgb_gray(0xd8), TEXT, h),
         Stroke::new(1.0, BG),
         StrokeKind::Outside,
     );
@@ -287,7 +321,8 @@ fn rgb_gray(v: u8) -> Color32 {
 
 /// Vumètre stéréo vertical, monochrome, qui vire à l'accent près de la saturation.
 pub fn meter(ui: &mut Ui, levels_db: [f32; 2], height: f32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(14.0, height), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(vec2(14.0, height), Sense::hover());
+    let held = hold_peaks(ui, resp.id, levels_db);
     let p = ui.painter();
     let top = rect.top() + 8.0;
     let bottom = rect.bottom() - 8.0;
@@ -311,7 +346,34 @@ pub fn meter(ui: &mut Ui, levels_db: [f32; 2], height: f32) {
                 p.rect_filled(r, 1.0, color);
             }
         }
+        // Le repère de crête, tant que le niveau est redescendu en dessous.
+        let peak = held[ch];
+        if peak > level + 0.5
+            && let Some((_, _, color)) = zones.iter().rev().find(|z| peak > z.0)
+        {
+            let y = y_of(peak);
+            let r = Rect::from_min_max(pos2(col.left(), y), pos2(col.right(), y + 1.5));
+            p.rect_filled(r, 0.0, *color);
+        }
     }
+}
+
+/// Garde la crête une seconde à l'écran, puis la laisse redescendre.
+fn hold_peaks(ui: &Ui, id: egui::Id, levels: [f32; 2]) -> [f32; 2] {
+    let (now, dt) = ui.input(|i| (i.time, i.stable_dt.min(0.1)));
+    let id = id.with("crete");
+    let mut held = ui
+        .data(|d| d.get_temp::<[(f32, f64); 2]>(id))
+        .unwrap_or([(METER_MIN_DB, now); 2]);
+    for (h, level) in held.iter_mut().zip(levels) {
+        if level >= h.0 {
+            *h = (level, now);
+        } else if now - h.1 > 1.0 {
+            h.0 = (h.0 - 30.0 * dt).max(level);
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, held));
+    held.map(|h| h.0)
 }
 
 /// Accepte "2.5k", "2,5 kHz", "+3 dB", "250"…
@@ -359,6 +421,23 @@ pub fn tabs(ui: &mut Ui, current: &mut usize, items: &[(&str, &str)]) -> bool {
         Stroke::new(1.0, BORDER),
         StrokeKind::Inside,
     );
+    // La pastille glisse jusqu'à l'onglet choisi.
+    let id = ui.scope_id().with("onglets");
+    let before: f32 = widths[..(*current).min(widths.len())].iter().sum();
+    let left = motion::follow(ui, (id, "x"), before, 0.24);
+    let width = motion::follow(ui, (id, "w"), widths.get(*current).copied().unwrap_or(0.0), 0.24);
+    if width > 0.0 {
+        p.rect(
+            Rect::from_min_size(
+                rect.min + vec2(4.0 + left, 4.0),
+                vec2(width, rect.height() - 8.0),
+            ),
+            RADIUS,
+            SURFACE_3,
+            Stroke::new(1.0, BORDER_STRONG),
+            StrokeKind::Inside,
+        );
+    }
     let mut x = rect.left() + 4.0;
     let mut changed = false;
     for (i, ((ic, label), w)) in items.iter().zip(widths).enumerate() {
@@ -372,28 +451,16 @@ pub fn tabs(ui: &mut Ui, current: &mut usize, items: &[(&str, &str)]) -> bool {
             *current = i;
             changed = true;
         }
-        if sel {
-            p.rect(
-                cell,
-                RADIUS,
-                SURFACE_3,
-                Stroke::new(1.0, BORDER_STRONG),
-                StrokeKind::Inside,
-            );
-        } else if resp.hovered() {
-            p.rect_filled(cell, RADIUS, SURFACE_3.gamma_multiply(0.5));
-        }
-        let fg = if sel || resp.hovered() {
-            TEXT
-        } else {
-            TEXT_MUTED
-        };
+        let h = motion::hover(ui, &resp);
+        let s = motion::toward(ui, (resp.id, "actif"), sel);
+        p.rect_filled(cell, RADIUS, SURFACE_3.gamma_multiply(0.5 * h * (1.0 - s)));
+        let fg = mix(TEXT_MUTED, TEXT, h.max(s));
         p.text(
             pos2(cell.left() + 13.0, cell.center().y),
             Align2::LEFT_CENTER,
             *ic,
             body(15.0),
-            if sel { accent() } else { fg },
+            mix(fg, accent(), s),
         );
         p.text(
             pos2(cell.left() + 34.0, cell.center().y),
@@ -430,7 +497,6 @@ pub fn slider(
         });
     });
     let (rect, mut resp) = ui.allocate_exact_size(vec2(w, 18.0), Sense::click_and_drag());
-    let resp_hover = resp.hovered();
     resp = resp.on_hover_cursor(CursorIcon::PointingHand);
     let (lo, hi) = (*range.start(), *range.end());
     let track = rect.shrink2(vec2(7.0, 0.0));
@@ -450,6 +516,8 @@ pub fn slider(
     }
     let to_x = |v: f32| track.left() + ((v - lo) / (hi - lo)).clamp(0.0, 1.0) * track.width();
     let y = rect.center().y;
+    let kx = to_x(motion::follow(ui, (resp.id, "valeur"), *value, 0.22));
+    let h = motion::hover(ui, &resp);
     let p = ui.painter();
     p.rect_filled(
         Rect::from_min_max(pos2(track.left(), y - 2.0), pos2(track.right(), y + 2.0)),
@@ -461,18 +529,13 @@ pub fn slider(
     } else {
         track.left()
     };
-    let kx = to_x(*value);
     let accent = if enabled { accent() } else { TEXT_FAINT };
     p.rect_filled(
         Rect::from_min_max(pos2(from.min(kx), y - 2.0), pos2(from.max(kx), y + 2.0)),
         2.0,
         accent,
     );
-    let r = if resp_hover || resp.dragged() {
-        7.5
-    } else {
-        6.5
-    };
+    let r = 6.5 + 1.5 * h;
     p.circle(
         pos2(kx, y),
         r,
@@ -489,11 +552,9 @@ pub fn chip(ui: &mut Ui, label: &str, on: bool) -> Response {
         .layout_no_wrap(label.into(), semibold(12.0), TEXT);
     let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 22.0, 28.0), Sense::click());
     let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-    let (fill, stroke, fg) = match (on, resp.hovered()) {
-        (true, _) => (accent().gamma_multiply(0.16), accent(), accent()),
-        (false, true) => (SURFACE_3, BORDER_STRONG, TEXT),
-        (false, false) => (SURFACE_2, BORDER, TEXT_MUTED),
-    };
+    let on = motion::toward(ui, (resp.id, "actif"), on);
+    let lit = (accent().gamma_multiply(0.16), accent(), accent());
+    let (rect, (fill, stroke, fg)) = button_look(ui, &resp, rect, on, lit);
     let p = ui.painter();
     p.rect(
         rect,
@@ -565,7 +626,6 @@ pub fn vslider(
     height: f32,
 ) -> Response {
     let (rect, mut resp) = ui.allocate_exact_size(vec2(36.0, height), Sense::click_and_drag());
-    let resp_hover = resp.hovered();
     resp = resp.on_hover_cursor(CursorIcon::PointingHand);
     let (lo, hi) = (*range.start(), *range.end());
     let track = rect.shrink2(vec2(0.0, 8.0));
@@ -586,6 +646,8 @@ pub fn vslider(
     let enabled = ui.is_enabled();
     let to_y = |v: f32| track.bottom() - ((v - lo) / (hi - lo)).clamp(0.0, 1.0) * track.height();
     let x = rect.center().x;
+    let ky = to_y(motion::follow(ui, (resp.id, "valeur"), *value, 0.25));
+    let h = motion::hover(ui, &resp);
     let p = ui.painter();
     p.rect_filled(
         Rect::from_min_max(pos2(x - 2.0, track.top()), pos2(x + 2.0, track.bottom())),
@@ -598,17 +660,12 @@ pub fn vslider(
         [pos2(x - 9.0, zy), pos2(x + 9.0, zy)],
         Stroke::new(1.0, BORDER_STRONG),
     );
-    let ky = to_y(*value);
     p.rect_filled(
         Rect::from_min_max(pos2(x - 2.0, zy.min(ky)), pos2(x + 2.0, zy.max(ky))),
         2.0,
         if enabled { accent() } else { TEXT_FAINT },
     );
-    let r = if resp_hover || resp.dragged() {
-        8.5
-    } else {
-        7.5
-    };
+    let r = 7.5 + 1.5 * h;
     p.circle(
         pos2(x, ky),
         r,
@@ -624,15 +681,13 @@ pub fn soft_toggle(ui: &mut Ui, label: &str, on: bool, tooltip: &str) -> Respons
     let resp = resp
         .on_hover_text(tooltip)
         .on_hover_cursor(CursorIcon::PointingHand);
-    let (fill, stroke, fg) = match (on, resp.hovered()) {
-        (true, _) => (
-            accent().gamma_multiply(0.12),
-            accent().gamma_multiply(0.5),
-            accent(),
-        ),
-        (false, true) => (SURFACE_3, BORDER_STRONG, TEXT),
-        (false, false) => (SURFACE_2, BORDER, TEXT_FAINT),
-    };
+    let on = motion::toward(ui, (resp.id, "actif"), on);
+    let lit = (
+        accent().gamma_multiply(0.12),
+        accent().gamma_multiply(0.5),
+        accent(),
+    );
+    let (rect, (fill, stroke, fg)) = button_look(ui, &resp, rect, on, lit);
     let p = ui.painter();
     p.rect(
         rect,
@@ -656,21 +711,20 @@ pub fn swatch(ui: &mut Ui, rgb: [u8; 3], selected: bool) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
     let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
     let c = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+    let s = motion::toward(ui, (resp.id, "actif"), selected);
+    let h = motion::hover(ui, &resp);
     let p = ui.painter();
     let center = rect.center();
-    if selected {
-        p.circle_stroke(center, 15.0, Stroke::new(2.0, TEXT));
-    } else if resp.hovered() {
-        p.circle_stroke(center, 15.0, Stroke::new(1.5, BORDER_STRONG));
-    }
-    p.circle_filled(center, if selected { 11.0 } else { 12.0 }, c);
-    if selected {
+    let ring = mix(BORDER_STRONG.gamma_multiply(h), TEXT, s);
+    p.circle_stroke(center, 12.0 + 3.0 * h.max(s), Stroke::new(1.5 + 0.5 * s, ring));
+    p.circle_filled(center, 12.0 - s, c);
+    if s > 0.0 {
         p.text(
             center,
             Align2::CENTER_CENTER,
             egui_phosphor::regular::CHECK,
             body(13.0),
-            BG,
+            BG.gamma_multiply(s),
         );
     }
     resp

@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align, Align2, Color32, CursorIcon, Frame, Layout, Margin, Mesh, Pos2, Rect, RichText,
@@ -25,6 +25,7 @@ use crate::config::{self, AppConfig, ChannelConfig, ChannelKind};
 use crate::dsp::biquad::{BandSettings, Coeffs, FilterKind};
 use crate::dsp::params::{BUS_LABELS, NB_BANDS, NB_BUSES, StripParams, default_bands};
 use crate::engine::{self, ChannelSpec, DeviceInfo, DeviceList, Engine};
+use crate::motion::{self, mix};
 use crate::presets;
 use crate::startup;
 use crate::studio::{MicCtx, Studio};
@@ -419,21 +420,19 @@ impl Channel {
                 });
                 // Fond de la tranche (dessiné sous son contenu).
                 let r = inner.response.rect.expand2(vec2(8.0, 8.0));
-                let hovered = ui.rect_contains_pointer(r);
-                let fill = if selected {
-                    SURFACE_2
-                } else if hovered {
-                    SURFACE_2.gamma_multiply(0.5)
-                } else {
-                    Color32::TRANSPARENT
-                };
+                let h = motion::toward(ui, (salt, "survol"), ui.rect_contains_pointer(r));
+                let s = motion::toward(ui, (salt, "choisie"), selected);
+                let fill = SURFACE_2.gamma_multiply((0.5 * h).max(s));
                 ui.painter().set(bg, Shape::rect_filled(r, 8.0, fill));
-                if selected {
+                if s > 0.0 {
                     // Petit trait accent en haut : "c'est l'EQ de cette tranche qui est affiché".
                     ui.painter().rect_filled(
-                        Rect::from_min_size(r.min + vec2(14.0, 0.0), vec2(r.width() - 28.0, 2.0)),
+                        Rect::from_center_size(
+                            r.center_top() + vec2(0.0, 1.0),
+                            vec2((r.width() - 28.0) * s, 2.0),
+                        ),
                         1.0,
-                        accent(),
+                        accent().gamma_multiply(s),
                     );
                 }
             })
@@ -512,6 +511,7 @@ impl Channel {
         }
         ui.add_space(16.0);
         ui.add_enabled_ui(self.eq_on, |ui| {
+            ui.multiply_opacity(motion::appear(ui, "eq-mode", self.eq_advanced, 0.2));
             if self.eq_advanced {
                 self.eq_table(ui);
             } else {
@@ -618,8 +618,25 @@ impl Channel {
             );
         }
 
-        let coeffs: Vec<Coeffs> = self
-            .bands
+        // Ce qui est dessiné : la courbe passe d'un réglage (ou d'une tranche) à l'autre en se
+        // déformant. `weight` : une bande qu'on allume ou coupe pousse ou s'efface.
+        const MORPH: f32 = 0.28;
+        let shown: [BandSettings; NB_BANDS] = std::array::from_fn(|i| {
+            let b = &self.bands[i];
+            BandSettings {
+                enabled: true,
+                kind: b.kind,
+                freq: motion::follow(ui, ("eq-freq", i), b.freq.max(1.0).ln(), MORPH).exp(),
+                gain_db: motion::follow(ui, ("eq-gain", i), b.gain_db, MORPH),
+                q: motion::follow(ui, ("eq-q", i), b.q.max(0.01).ln(), MORPH).exp(),
+            }
+        });
+        let weight: [f32; NB_BANDS] = std::array::from_fn(|i| {
+            motion::follow(ui, ("eq-bande", i), self.bands[i].enabled as u8 as f32, MORPH)
+        });
+        let on = motion::follow(ui, "eq-actif", self.eq_on as u8 as f32, MORPH);
+        let open = motion::appear(ui, "eq-ouverture", (), 0.4);
+        let coeffs: Vec<Coeffs> = shown
             .iter()
             .map(|b| Coeffs::design(b, DISPLAY_SR))
             .collect();
@@ -637,17 +654,18 @@ impl Channel {
         let sel = &coeffs[self.selected_band];
         let sel_pts: Vec<Pos2> = freqs
             .iter()
-            .map(|&f| to_pt(f, sel.magnitude_db(f, DISPLAY_SR)))
+            .map(|&f| to_pt(f, sel.magnitude_db(f, DISPLAY_SR) * open))
             .collect();
         let total: Vec<Pos2> = freqs
             .iter()
             .map(|&f| {
-                let db = if self.eq_on {
-                    coeffs.iter().map(|c| c.magnitude_db(f, DISPLAY_SR)).sum()
-                } else {
-                    0.0
-                };
-                to_pt(f, db)
+                let db: f32 = coeffs
+                    .iter()
+                    .zip(weight)
+                    .filter(|(_, w)| *w > 0.0)
+                    .map(|(c, w)| c.magnitude_db(f, DISPLAY_SR) * w)
+                    .sum();
+                to_pt(f, db * on * open)
             })
             .collect();
 
@@ -656,12 +674,15 @@ impl Channel {
             db_to_y(0.0, rect),
             accent().gamma_multiply(0.10),
         ));
-        if self.eq_on && self.bands[self.selected_band].enabled {
-            painter.line(sel_pts, Stroke::new(1.0, TEXT_MUTED.gamma_multiply(0.6)));
+        let sel_alpha = on
+            * weight[self.selected_band]
+            * motion::appear(ui, "eq-choisie", self.selected_band, 0.2);
+        if sel_alpha > 0.0 {
+            painter.line(sel_pts, Stroke::new(1.0, TEXT_MUTED.gamma_multiply(0.6 * sel_alpha)));
         }
         painter.line(
             total,
-            Stroke::new(2.0, if self.eq_on { accent() } else { TEXT_FAINT }),
+            Stroke::new(2.0, mix(TEXT_FAINT, accent(), on)),
         );
 
         let handle_pos = |b: &BandSettings| {
@@ -669,21 +690,16 @@ impl Channel {
             pos2(freq_to_x(b.freq, rect), db_to_y(y, rect))
         };
         let hover_pos = resp.hover_pos();
-        for (i, b) in self.bands.iter().enumerate() {
+        for (i, b) in shown.iter().enumerate() {
             let p = handle_pos(b);
-            let is_sel = i == self.selected_band;
             let hovered = hover_pos.is_some_and(|h| h.distance(p) < 12.0);
-            let (fill, stroke, text) = match (is_sel, b.enabled) {
-                (true, _) => (accent(), accent(), BG),
-                (false, true) => (SURFACE_2, if hovered { TEXT } else { TEXT_MUTED }, TEXT),
-                (false, false) => (SURFACE, TEXT_FAINT, TEXT_FAINT),
-            };
-            painter.circle(
-                p,
-                if is_sel { 10.0 } else { 8.0 },
-                fill,
-                Stroke::new(1.5, stroke),
-            );
+            let h = motion::toward(ui, ("eq-point-survol", i), hovered);
+            let s = motion::toward(ui, ("eq-point-choisi", i), i == self.selected_band);
+            let w = weight[i];
+            let fill = mix(mix(SURFACE, SURFACE_2, w), accent(), s);
+            let stroke = mix(mix(TEXT_FAINT, mix(TEXT_MUTED, TEXT, h), w), accent(), s);
+            let text = mix(mix(TEXT_FAINT, TEXT, w), BG, s);
+            painter.circle(p, 8.0 + s.max(h) + s, fill, Stroke::new(1.5, stroke));
             painter.text(
                 p,
                 Align2::CENTER_CENTER,
@@ -1257,6 +1273,8 @@ pub struct MixerApp {
     settings_error: Option<String>,
     /// Couleur d'accent (Réglages).
     accent: [u8; 3],
+    /// Changement de couleur en cours : d'où elle part, et depuis quand.
+    accent_fade: Option<([u8; 3], Instant)>,
     /// Langue choisie (Réglages) ; `None` = celle de Windows.
     lang: Option<String>,
     /// Premier lancement après l'installateur (`--welcome`).
@@ -1377,6 +1395,7 @@ impl MixerApp {
             autostart: startup::is_enabled(),
             settings_error: None,
             accent: theme::accent_rgb(),
+            accent_fade: None,
             lang,
             show_welcome: std::env::args().any(|a| a == "--welcome"),
             app_eq: AppEq::start(app_rules.clone()),
@@ -1580,7 +1599,14 @@ impl MixerApp {
                 } else if let Some(r) = self.update_button(ui) {
                     clickable.push(r);
                 }
-                let gear = widgets::icon_button(ui, icon::GEAR_SIX, self.show_settings, tr("Réglages"));
+                // Un sixième de tour : l'engrenage a six dents, il retombe sur lui-même.
+                let gear = widgets::turning_button(
+                    ui,
+                    icon::GEAR_SIX,
+                    self.show_settings,
+                    tr("Réglages"),
+                    std::f32::consts::FRAC_PI_3,
+                );
                 clickable.push(gear.rect);
                 if gear.clicked() {
                     self.show_settings = !self.show_settings;
@@ -1665,11 +1691,8 @@ impl MixerApp {
             self.devices = engine::list_devices();
             self.needs_restart = true;
         }
-        if !self.show_system {
-            return;
-        }
-
-        let mut open = true;
+        // (Pas de retour anticipé si elle est fermée : egui la fait disparaître en fondu.)
+        let mut open = self.show_system;
         let busy = self.system_job.is_some();
         let mut action: Option<Vec<String>> = None;
 
@@ -2045,7 +2068,7 @@ impl MixerApp {
         let resp = resp.on_hover_text(tip).on_hover_cursor(CursorIcon::PointingHand);
         let p = ui.painter();
         let a = accent();
-        let fill = if resp.hovered() { a.gamma_multiply(0.30) } else { a.gamma_multiply(0.16) };
+        let fill = a.gamma_multiply(0.16 + 0.14 * motion::hover(ui, &resp));
         p.rect(rect, RADIUS, fill, Stroke::new(1.0, a.gamma_multiply(0.55)), StrokeKind::Inside);
         if busy {
             egui::Spinner::new()
@@ -2377,7 +2400,8 @@ impl MixerApp {
     /// Nouvelle couleur d'accent : interface, icône de la fenêtre et icône de notification.
     fn apply_accent(&mut self, ctx: &egui::Context, c: [u8; 3]) {
         self.accent = c;
-        theme::set_accent(ctx, c);
+        self.accent_fade = Some((theme::accent_rgb(), Instant::now()));
+        ctx.request_repaint();
         ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(Arc::new(
             egui::IconData {
                 rgba: crate::logo::logo_rgba(64, c),
@@ -2387,6 +2411,28 @@ impl MixerApp {
         ))));
         if let Some(t) = &self.tray {
             t.set_color(c);
+        }
+    }
+
+    /// La nouvelle couleur se répand en douceur dans toute l'interface.
+    fn fade_accent(&mut self, ctx: &egui::Context) {
+        let Some((from, start)) = self.accent_fade else {
+            return;
+        };
+        let t = if motion::enabled() {
+            start.elapsed().as_secs_f32() / 0.35
+        } else {
+            1.0
+        };
+        let k = motion::ease(t);
+        theme::set_accent(
+            ctx,
+            std::array::from_fn(|i| egui::lerp(from[i] as f32..=self.accent[i] as f32, k).round() as u8),
+        );
+        if t >= 1.0 {
+            self.accent_fade = None;
+        } else {
+            ctx.request_repaint();
         }
     }
 
@@ -2432,10 +2478,7 @@ impl MixerApp {
     }
 
     fn settings_window(&mut self, ctx: &egui::Context) {
-        if !self.show_settings {
-            return;
-        }
-        let mut open = true;
+        let mut open = self.show_settings;
         egui::Window::new(RichText::new(tr("Réglages")).font(semibold(15.0)))
             // Jamais par-dessus la barre du haut : elle sert à déplacer la fenêtre.
             .constrain_to(ctx.content_rect().with_min_y(56.0))
@@ -2889,17 +2932,17 @@ fn caption_button(ui: &mut Ui, kind: Caption, height: f32) -> egui::Response {
     };
     let resp = resp.on_hover_text(tip);
     let p = ui.painter();
-    let hot = resp.hovered() || resp.is_pointer_button_down_on();
+    let hot = motion::hover(ui, &resp);
     let mut fg = TEXT_MUTED;
-    if hot {
+    if hot > 0.0 {
         let fill = match kind {
             Caption::Close if resp.is_pointer_button_down_on() => Color32::from_rgb(0x94, 0x1f, 0x15),
             Caption::Close => Color32::from_rgb(0xc4, 0x2b, 0x1c),
             _ if resp.is_pointer_button_down_on() => BORDER_STRONG,
             _ => SURFACE_3,
         };
-        p.rect_filled(rect, 0.0, fill);
-        fg = if kind == Caption::Close { Color32::WHITE } else { TEXT };
+        p.rect_filled(rect, 0.0, fill.gamma_multiply(hot));
+        fg = mix(fg, if kind == Caption::Close { Color32::WHITE } else { TEXT }, hot);
     }
     // Glyphes de 10 px, alignés sur les pixels pour rester nets.
     let ppp = ui.ctx().pixels_per_point();
@@ -2937,6 +2980,7 @@ impl eframe::App for MixerApp {
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         self.handle_close(ui.ctx());
         self.poll_update(ui.ctx());
+        self.fade_accent(ui.ctx());
         if self.start_hidden && ui.ctx().cumulative_frame_nr() >= 1 {
             self.start_hidden = false;
             if let Some(t) = &self.tray {
@@ -3001,7 +3045,7 @@ impl eframe::App for MixerApp {
                     .fill(BG)
                     .inner_margin(Margin::symmetric(22, 18)),
             )
-            .show(ui, |ui| {
+            .show(ui, |ui| motion::page(ui, "page", self.page, |ui| {
                 self.update_banner(ui);
                 let mut open_system = false;
                 let mic = self.system.iter_mut().find(|s| s.capture);
@@ -3138,7 +3182,7 @@ impl eframe::App for MixerApp {
                     }
                     self.app_eq_card(ui);
                 });
-            });
+            }));
 
         self.system_window(ui.ctx());
         self.settings_window(ui.ctx());

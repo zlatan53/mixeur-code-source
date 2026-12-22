@@ -113,8 +113,25 @@ fn contains_clsid(list: &[String]) -> bool {
     list.iter().any(|s| s.eq_ignore_ascii_case(APO_CLSID))
 }
 
+/// (Debug : MIXEUR_DEMO montre deux faux périphériques, pour les captures d'écran. Le vrai son
+/// n'est jamais touché, et rien n'est enregistré pour eux.)
+fn demo() -> bool {
+    cfg!(debug_assertions) && std::env::var_os("MIXEUR_DEMO").is_some()
+}
+
 /// Les périphériques actifs et si l'APO est branché dessus (lecture seule, sans admin).
 pub fn list_endpoints() -> Vec<Endpoint> {
+    if demo() {
+        return [(1, Flow::Render, "Casque (démo)"), (2, Flow::Capture, "Microphone (démo)")]
+            .map(|(n, flow, name)| Endpoint {
+                guid: format!("{{00000000-0000-0000-0000-{n:012}}}"),
+                flow,
+                name: name.into(),
+                installed: true,
+                per_app: flow == Flow::Render,
+            })
+            .into();
+    }
     let mut out = Vec::new();
     for flow in [Flow::Render, Flow::Capture] {
         let Ok(root) =
@@ -747,6 +764,9 @@ pub fn load_apo_settings(guid: &str) -> Option<SavedStrip> {
 }
 
 pub fn save_apo_settings(guid: &str, s: &SavedStrip) {
+    if demo() {
+        return;
+    }
     let path = PathBuf::from(settings_path(&program_data_str(), guid));
     if let Ok(text) = serde_json::to_string_pretty(s) {
         let tmp = path.with_extension("json.tmp");
