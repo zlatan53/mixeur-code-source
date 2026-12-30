@@ -2,6 +2,7 @@
 name = "mixeur-apo"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-only"
 
 # Une DLL que Windows (audiodg.exe) charge lui-même dans son moteur audio.
 [lib]
