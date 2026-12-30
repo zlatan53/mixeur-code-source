@@ -29,11 +29,43 @@ Télécharger `MixeurSetup.exe` depuis la [dernière version](https://github.com
 L'installateur n'a pas de certificat payant : Windows peut afficher un avertissement (Informations complémentaires,
 puis Exécuter quand même). Les mises à jour, elles, sont signées, et Mixeur vérifie la signature avant de les installer.
 
+## Compiler soi-même
+
+Pour ne pas dépendre de l'installateur tout fait. Il faut Windows 10 ou 11, plusieurs Go libres et un peu de patience.
+
+1. Installer les outils, une seule fois, dans PowerShell (Rust, Git et le compilateur C++ de Microsoft) :
+
+   ```powershell
+   winget install -e --id Rustlang.Rustup
+   winget install -e --id Git.Git
+   winget install -e --id Microsoft.VisualStudio.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+   ```
+
+2. Fermer PowerShell, le rouvrir, puis récupérer le code :
+
+   ```powershell
+   git clone https://github.com/zlatan53/mixeur-code-source.git
+   cd mixeur-code-source
+   ```
+
+3. Compiler, puis lancer l'installateur obtenu :
+
+   ```powershell
+   cargo build --locked --profile dist -p mixeur -p mixeur-apo
+   cargo build --locked --profile dist -p mixeur-setup
+   .\target\dist\MixeurSetup.exe
+   ```
+
+Si Rust est déjà installé : `rustup update` (version 1.96 au moins). Pour mettre à jour Mixeur : `git pull`, puis l'étape 3.
+
+Le « Contrôle intelligent des applications » de Windows 11, s'il est activé, peut aussi bloquer un programme compilé
+sur le PC, car il n'est pas signé.
+
 ## Développer
 
 - Lancer : `cargo run --release`
 - Tests : `cargo test --workspace`
-- Installateur : `powershell -ExecutionPolicy Bypass -File .\build-installer.ps1`
+- Installateur signé : `build-installer.ps1` (demande la clé de signature privée ; sans elle, voir « Compiler soi-même »)
 
 | Dossier | Rôle |
 |---|---|
